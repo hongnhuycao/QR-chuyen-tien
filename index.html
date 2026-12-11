@@ -38,7 +38,7 @@ header p{margin:8px 0 0;color:var(--mut);max-width:68ch}
 </style>
 <header class="band">
   <h1>3T-QR · QR chuyển tiền</h1>
-  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 13:55</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
+  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 14:00</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
 </header>
 
 <style>
@@ -366,12 +366,15 @@ async function handleFiles(files){
       const ext=(f.name.split(".").pop()||"").toLowerCase();
       if(ext==="xml"||f.type.includes("xml")){Object.assign(it,parseXml(await f.text()));applyAccs(it);check(it)}
       else if(ext==="pdf"||f.type==="application/pdf"){
-        it.pdf=await pdfLoad(new Uint8Array(await f.arrayBuffer()));const t=await pdfText(it.pdf);
+        it.pdf=await pdfLoad(new Uint8Array(await f.arrayBuffer()));const t=await pdfText(it.pdf);it.raw="── chữ trong PDF ──\n"+t;
         if(t.replace(/\s/g,"").length>60){Object.assign(it,parseText(t));applyAccs(it);check(it);if(it.st==="w"&&sampleNS)await aiRead(it)}
         else await aiRead(it);
       }else if(f.type.startsWith("image/")){it.src=f;it.img=await imgBlob(f);await aiRead(it)}
       else{it.status="Không nhận dạng được loại file";it.st="w"}
     }catch(e){it.status="Không mở được file — nhập tay";it.st="w"}
+    /* tên file hóa đơn điện tử thường là KýHiệu_SốHĐ_MST, vd 1C26TBA_00000065_0107957458.pdf */
+    const fm=f.name.toUpperCase().match(/(?:^|[^A-Z0-9])([12][CK]\d{2}[A-Z]{2,3})[_\- ]+0*(\d{1,8})(?=[_\-. ]|$)/);
+    if(fm){if(!it.kh)it.kh=fm[1];if(!it.so||(/^\d+$/.test(it.so)&&fm[2]!==it.so&&it.st==="w"))it.so=fm[2];it.info=null;check(it,it.st==="k"?it.status:"Đã đọc — số HĐ lấy theo tên file, chị soát lại")}
     renderAll();
   }
 }
