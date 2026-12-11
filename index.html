@@ -69,6 +69,11 @@ header p{margin:8px 0 0;color:var(--mut);max-width:68ch}
 .accs button{height:auto;padding:10px 14px;text-align:left;background:var(--bg);display:grid;gap:2px}
 .accs button[aria-checked=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
 .accs b{font-variant-numeric:tabular-nums}.accs span{font-size:13px;color:var(--mut)}
+.chk{border-radius:12px;padding:12px 14px;background:var(--soft)}
+.chk ul{margin:0 0 10px;padding:0;list-style:none;display:grid;gap:4px;font-size:14px}
+.chk li::before{content:"•";margin-right:8px;color:var(--mut)}
+.chk li.k{color:var(--ok)}.chk li.k::before{content:"✓";color:var(--ok)}
+.chk li.w{color:var(--warn)}.chk li.w::before{content:"!";font-weight:700;color:var(--warn)}
 .slip{position:sticky;top:16px}
 .slip .img{background:#fff;border-radius:16px;border:1px solid var(--line);overflow:hidden;box-shadow:0 18px 40px -24px rgba(20,17,60,.45)}
 .slip img{display:block;width:100%;height:auto}
@@ -115,6 +120,7 @@ textarea{min-height:170px;resize:vertical;line-height:1.5}
         <div><label for="fStk">Số tài khoản nhận</label><input id="fStk" inputmode="numeric" autocomplete="off"></div>
         <div><label for="fBank">Ngân hàng</label><select id="fBank"></select></div>
         <div class="full"><label for="fChu">Chủ tài khoản (người bán)</label><input id="fChu" autocomplete="off"></div>
+        <div class="full chk" id="accChk" hidden><ul id="chkList"></ul><button type="button" id="btnOk">Xác nhận đúng — lưu để đối chiếu lần sau</button></div>
         <div class="full">
           <label for="fInfo">Nội dung chuyển khoản</label><input id="fInfo" autocomplete="off" maxlength="99">
           <div class="cnt" id="cnt"></div>
@@ -270,9 +276,9 @@ function mergeOcr(v,e){
   const so=[e.so,v.so].filter(Boolean);o.so=so.sort((a,b)=>b.length-a.length)[0]||"";
   const diff=(a,b)=>{let d=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i])d++;return d};
   const ea=e.accs||[],va=v.accs||[];
-  if(va.length){o.accs=va.map(x=>{const m=ea.find(y=>y.acc===x.acc)||ea.find(y=>y.acc.length===x.acc.length&&diff(y.acc,x.acc)<=3);return{acc:m?m.acc:x.acc,bin:x.bin||(m&&m.bin)||"",chu:x.chu}});
-    for(const y of ea)if(!o.accs.some(x=>x.acc===y.acc))o.accs.push(y)}
-  else o.accs=ea;
+  if(va.length){o.accs=va.map(x=>{const m=ea.find(y=>y.acc===x.acc)||ea.find(y=>y.acc.length===x.acc.length&&diff(y.acc,x.acc)<=3);return{acc:m?m.acc:x.acc,bin:x.bin||(m&&m.bin)||"",chu:x.chu,ocr:!m?"one":m.acc===x.acc?"ok":"diff",alt:m&&m.acc!==x.acc?x.acc:""}});
+    for(const y of ea)if(!o.accs.some(x=>x.acc===y.acc))o.accs.push(Object.assign({},y,{ocr:"one"}))}
+  else o.accs=ea.map(y=>Object.assign({},y,{ocr:"one"}));
   return o;
 }
 /* phóng to ~3300px, xóa đường kẻ bảng: OCR đọc số trong bảng chính xác hơn nhiều */
@@ -302,7 +308,12 @@ async function ocrRead(it){
     check(it,"Đã đọc từ ảnh — chị soát lại các ô");
   }catch(e){it.status="Không đọc được ảnh — nhập tay các ô còn thiếu";it.st="w"}
 }
-function applyAccs(it){const a=it.accs||[];if(!a.length)return;const pref=LS.get("qrhd.prefAcc",[]);const pick=a.find(x=>pref.includes(x.acc))||a[0];it.stk=pick.acc;it.bin=pick.bin;if(pick.chu)it.chu=pick.chu}
+const known=()=>LS.get("qrhd.known",[]);
+function fixKnown(x){const K=known(),dd=(a,b)=>{let d=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i])d++;return d};
+  let k=K.find(k=>k.acc===x.acc);
+  if(!k){k=K.find(k=>k.acc.length===x.acc.length&&dd(k.acc,x.acc)<=2&&(!x.bin||k.bin===x.bin));if(k){x.fixedFrom=x.acc;x.acc=k.acc}}
+  if(k){if(!x.bin)x.bin=k.bin;if(!x.chu)x.chu=k.name}}
+function applyAccs(it){const a=it.accs||[];if(!a.length)return;a.forEach(fixKnown);const pref=LS.get("qrhd.prefAcc",[]);const pick=a.find(x=>pref.includes(x.acc))||a[0];it.stk=pick.acc;it.bin=pick.bin;if(pick.chu)it.chu=pick.chu}
 function check(it,okMsg){const miss=[!(it.mst||it.ten)&&"MST/tên người mua",!it.so&&"số HĐ",!it.amt&&"số tiền",!acct(it)&&"STK/ngân hàng"].filter(Boolean);if(miss.length){it.status="Thiếu "+miss.join(", ")+" — kiểm tra lại";it.st="w"}else{it.status=okMsg||"Đã đọc đủ thông tin";it.st="k"}}
 
 /* ---------- files ---------- */
@@ -390,6 +401,25 @@ function renderEd(){
   $("fInfo").value=it?infoOf(it):"";cntUpd();
 }
 function syncAI(){}
+function verify(it){
+  const L=[],K=known(),k=K.find(x=>x.acc===it.stk),meta=(it.accs||[]).find(x=>x.acc===it.stk)||{},nm=s=>cleanInfo(s).toUpperCase();
+  if(!it.stk)return L;
+  if(k){if(it.bin&&k.bin!==it.bin)L.push(["w","STK này đã xác nhận ở "+bankName(k.bin)+", khác ngân hàng đang chọn ("+bankName(it.bin)+")"]);
+    else L.push(["k","Khớp tài khoản đã xác nhận: "+k.acc+" · "+bankName(k.bin)]);
+    if(it.chu&&nm(k.name)!==nm(it.chu))L.push(["w","Tên chủ TK đã xác nhận là “"+k.name+"”, khác tên đang đọc được"]);else L.push(["k","Tên chủ tài khoản khớp"])}
+  else L.push(["","Tài khoản chưa xác nhận lần nào — soát STK, ngân hàng, tên với chứng từ rồi bấm Xác nhận đúng"]);
+  if(meta.fixedFrom)L.push(["w","Ảnh đọc ra "+meta.fixedFrom+", đã sửa theo STK đã xác nhận"]);
+  if(meta.ocr==="diff")L.push(["w","2 lượt đọc ảnh ra 2 số khác nhau ("+meta.alt+" / "+it.stk+") — so kỹ từng chữ số"]);
+  else if(meta.ocr==="ok")L.push(["k","2 lượt đọc ảnh ra cùng một số tài khoản"]);
+  else if(meta.ocr==="one")L.push(["w","Chỉ 1 lượt đọc ra số tài khoản này — so kỹ với ảnh"]);
+  if(!it.bin)L.push(["w","Chưa nhận ra ngân hàng — chọn ở ô Ngân hàng"]);
+  if(it.chu)L.push(["",(isPersonal(it.chu)?"Tài khoản cá nhân":"Tài khoản công ty")+" · "+it.chu]);
+  if(it.stk&&(it.stk.length<6||it.stk.length>19))L.push(["w","Số tài khoản có "+it.stk.length+" chữ số — bất thường"]);
+  return L;
+}
+function renderChk(){const it=cur(),L=it?verify(it):[];$("accChk").hidden=!L.length;$("chkList").innerHTML=L.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join("");
+  const k=it&&known().find(x=>x.acc===it.stk&&x.bin===it.bin&&cleanInfo(x.name).toUpperCase()===cleanInfo(it.chu).toUpperCase());$("btnOk").hidden=!!k||!(it&&it.stk&&it.bin)}
+$("btnOk").onclick=()=>{const it=cur();if(!it||!it.stk||!it.bin)return;const K=known().filter(x=>x.acc!==it.stk);K.unshift({acc:it.stk,bin:it.bin,name:it.chu||""});LS.set("qrhd.known",K.slice(0,100));renderChk();renderList()};
 function renderAccs(){const it=cur(),a=it&&it.accs||[];$("accPick").hidden=a.length<2;if(a.length<2){$("accs").innerHTML="";return}
   $("accs").innerHTML=a.map((x,i)=>`<button type="button" role="radio" data-k="${i}" aria-checked="${x.acc===it.stk}"><b>${esc(x.acc)} · ${esc(bankName(x.bin)||"chưa rõ ngân hàng")}</b><span>${isPersonal(x.chu)?"Cá nhân":"Công ty"} · ${esc(x.chu||"")}</span></button>`).join("")}
 $("accs").onclick=e=>{const b=e.target.closest("button[data-k]"),it=cur();if(!b||!it)return;const x=it.accs[Number(b.dataset.k)];it.info=null;it.stk=x.acc;it.bin=x.bin;if(x.chu)it.chu=x.chu;
@@ -433,7 +463,7 @@ function msgText(){
   const it=cur(),p=acct(it);if(!p||!it)return"";
   return `Kính gửi ${it.ten||"Quý khách"},\n\nThông tin thanh toán hóa đơn số ${it.so||"…"}${it.kh?" (ký hiệu "+it.kh+")":""}:\n- Số tiền: ${money(it.amt)||"…"} đồng\n- Ngân hàng: ${bankName(p.bin)}\n- Số tài khoản: ${p.acc}\n- Chủ tài khoản: ${p.name}\n- Nội dung chuyển khoản: ${infoOf(it)}\n\nQuý khách có thể quét mã QR đính kèm để chuyển khoản đúng số tiền và nội dung.\nTrân trọng.`;
 }
-function renderOut(){drawCard();$("msg").value=msgText()}
+function renderOut(){drawCard();$("msg").value=msgText();renderChk()}
 function renderAll(){renderList();renderEd();renderOut()}
 const note=t=>{$("actNote").textContent=t};
 $("btnCopyMsg").onclick=async()=>{try{await navigator.clipboard.writeText($("msg").value);note("Đã copy tin nhắn.")}catch(e){$("msg").select();note("Trình duyệt chặn copy — tin nhắn đã được bôi đen, chị nhấn Ctrl+C.")}};

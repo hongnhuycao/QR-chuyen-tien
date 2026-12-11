@@ -10,6 +10,7 @@ Thả hoặc dán (Ctrl+V) hóa đơn điện tử, phiếu xuất kho (PDF, XML
 - Lấy **số tài khoản, ngân hàng và tên thụ hưởng** in trên chứng từ. Có nhiều tài khoản thì cho chọn, và nhớ tài khoản đã chọn cho lần sau. Không ghi thì dùng tài khoản mặc định đã lưu.
 - Chuyển vào **tài khoản cá nhân** thì nội dung là `CT_<số phiếu>_<ngàythángnăm>`, ví dụ `CT_PXK2026_224_11122026`.
 - Nội dung chuyển khoản mặc định: `<MST người mua> thanh toan hoa don so <số HĐ>`; không có MST thì dùng tên người mua. Tự bỏ dấu tiếng Việt.
+- **Kiểm tra khớp:** đọc ảnh 2 lượt và so số tài khoản; tài khoản đã bấm "Xác nhận đúng" được lưu để đối chiếu STK, ngân hàng, tên chủ tài khoản cho các lần sau (lỡ đọc nhầm 1–2 chữ số thì tự sửa theo số đã xác nhận).
 - Mã QR theo chuẩn VietQR / NAPAS 247, quét được bằng mọi app ngân hàng tại Việt Nam.
 - Tải ảnh QR, copy ảnh để dán vào Zalo hoặc email, kèm tin nhắn soạn sẵn.
 - Thả nhiều hóa đơn cùng lúc.
