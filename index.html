@@ -38,7 +38,7 @@ header p{margin:8px 0 0;color:var(--mut);max-width:68ch}
 </style>
 <header class="band">
   <h1>3T-QR · QR chuyển tiền</h1>
-  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 14:15</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
+  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 14:20</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
 </header>
 
 <style>
@@ -440,7 +440,7 @@ $("pfDel").onclick=()=>{if(!S.profiles[S.active])return;S.profiles.splice(S.acti
 const cur=()=>S.items[S.sel]||null;
 const isPersonal=name=>{const n=norm(String(name||""));return n.trim().length>3&&!/cong\s*ty|\bcty\b|tnhh|co\s*phan|\bctcp\b|chi\s*nhanh|doanh\s*nghiep|\bdntn\b|ho\s*kinh\s*doanh|hop\s*tac\s*xa|van\s*phong|truong\s*(thpt|thcs|dai\s*hoc|tieu\s*hoc|mam\s*non|cao\s*dang|trung\s*hoc)|benh\s*vien|\bubnd\b/.test(n)};
 const today8=()=>{const d=new Date();return String(d.getDate()).padStart(2,"0")+String(d.getMonth()+1).padStart(2,"0")+d.getFullYear()};
-const infoOf=it=>it.info!=null?it.info:(acct(it)&&isPersonal(acct(it).name))?cleanInfo("CT_"+(it.so||"")+"_"+today8()).replace(/ /g,"_"):cleanInfo(S.tpl.replace(/\{MST\}/g,it.mst||it.ten||"").replace(/\{SO\}/g,it.so||"").replace(/\{KH\}/g,it.kh||""));
+const infoOf=it=>it.info!=null?it.info:(acct(it)&&isPersonal(acct(it).name))?"CT":cleanInfo(S.tpl.replace(/\{MST\}/g,it.mst||it.ten||"").replace(/\{SO\}/g,it.so||"").replace(/\{KH\}/g,it.kh||""));
 function renderList(){
   $("listEmpty").hidden=S.items.length>0;
   $("list").innerHTML=S.items.map((it,i)=>`<li><button type="button" data-i="${i}" aria-current="${i===S.sel}"><span class="t">${esc(it.so?"HĐ "+it.so:it.file)}${it.ten?" · "+esc(it.ten):""}</span><span class="a">${it.amt?esc(money(it.amt))+" đ":""}</span><span class="s ${it.st}">${esc((it.mst?"MST "+it.mst+" · ":"")+it.status)}</span></button></li>`).join("");
