@@ -38,7 +38,7 @@ header p{margin:8px 0 0;color:var(--mut);max-width:68ch}
 </style>
 <header class="band">
   <h1>3T-QR · QR chuyển tiền</h1>
-  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 13:25</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
+  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 13:30</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
 </header>
 
 <style>
@@ -206,7 +206,8 @@ function parseText(raw){
   const bm=N.search(/nguoi\s*mua|don\s*vi\s*mua|ben\s*mua|\bbuyer\b|purchaser|khach\s*hang/);
   let b=bm>=0?msts.find(x=>x.pos>bm):null;if(!b)b=msts[1]||msts[0];if(b)out.mst=b.v;
   const so=N.match(/\bso\s*(?:hoa\s*don\s*)?\(\s*(?:invoice\s*)?no\.?\s*\)\s*[:.]?\s*(\d{1,8})\b/)||N.match(/\bso\s*hoa\s*don\s*[:.]?\s*(\d{1,8})\b/)||N.match(/\binvoice\s*no\.?\s*[:.]?\s*(\d{1,8})\b/)||N.match(/(?:^|\n|\s)(?<!mau\s{0,3})so\s*:\s*(\d{1,8})\b/);
-  if(so)out.so=so[1].replace(/^0+(?=\d)/,"");
+  const so3=so||N.match(/\(\s*(?:invoice\s*)?no\.?\s*\)\s*[:.]?\s*(\d{1,8})\b/);
+  if(so3)out.so=so3[1].replace(/^0+(?=\d)/,"");
   else{const s2=/(?:^|\n|\s)(?<!mau\s{0,3})so\s*(?:phieu\s*)?:\s*([a-z0-9][a-z0-9_\/-]{2,24}(?:[ _]\d{1,6}\b)?)/.exec(N);if(s2){const i=s2.index+s2[0].length-s2[1].length;out.so=raw.slice(i,i+s2[1].length).replace(/ /g,"_")}}
   const kh=raw.match(/[Kk][ýy]\s*hi[ệe]u[^:\n]{0,30}:\s*([0-9][A-Z0-9]{5,7})/);if(kh)out.kh=kh[1];
   const re=/tong\s*(?:cong\s*)?(?:so\s*)?tien\s*(?:thanh\s*toan|phai\s*thanh\s*toan)|total\s*(?:payment|amount\s*payable)/g;let best=0;
@@ -232,7 +233,11 @@ function parseText(raw){
    stks.sort((a,b)=>a.pos-b.pos)}
   out.accs=stks.filter(x=>bm<0||x.pos<bm||!/nguoi\s*mua|ben\s*mua/.test(N.slice(bm,x.pos))).map(x=>({acc:x.acc,bin:x.bin,chu:x.chu}));if(!out.accs.length)out.accs=stks.map(x=>({acc:x.acc,bin:x.bin,chu:x.chu}));
   for(const ln of lines){const n=norm(ln);const i=n.search(/don\s*vi\s*ban|ten\s*nguoi\s*ban|\bseller\b/);if(i>=0){const c=ln.indexOf(":",i);const v=c>=0?ln.slice(c+1).trim():"";if(v.length>2){out.chu=v.replace(/\s{2,}.*$/,"");break}}}
-  if(!out.chu){for(const ln of lines){if(/^\s*(cong\s*ty|chi\s*nhanh|ho\s*kinh\s*doanh|doanh\s*nghiep)/.test(norm(ln))){out.chu=ln.trim();break}}}
+  const CO=/(cong\s*ty|\bcty\b|chi\s*nhanh|ho\s*kinh\s*doanh|doanh\s*nghiep\s*tu\s*nhan|hop\s*tac\s*xa)/;
+  const coName=(ln,n)=>{const q=CO.exec(n);return q?ln.slice(q.index).replace(/\s{2,}.*$/,"").replace(/[|\[\]]+/g," ").trim():""};
+  {let pos=0;const L2=lines.map(ln=>{const o={ln,n:norm(ln),pos};pos+=ln.length+1;return o});
+   if(!out.chu){for(const x of L2){if(bm>=0&&x.pos>=bm)break;if(/khach\s*hang|nguoi\s*mua|ben\s*mua/.test(x.n))continue;const v=coName(x.ln,x.n);if(v.length>6){out.chu=v;break}}}
+   if(!out.ten&&bm>=0){for(const x of L2){if(x.pos+x.ln.length<bm)continue;if(/thu\s*huong|chu\s*tai\s*khoan|ngan\s*hang/.test(x.n))continue;const v=coName(x.ln,x.n);if(v.length>6&&v!==out.chu){out.ten=v;break}}}}
   for(const a of out.accs)if(!a.chu)a.chu=out.chu||"";
   return out;
 }
