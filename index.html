@@ -38,7 +38,7 @@ header p{margin:8px 0 0;color:var(--mut);max-width:68ch}
 </style>
 <header class="band">
   <h1>3T-QR · QR chuyển tiền</h1>
-  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 14:00</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
+  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 14:10</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
 </header>
 
 <style>
@@ -309,9 +309,11 @@ function mergeOcr(v,e){
 /* phóng to ~3300px, xóa đường kẻ bảng: OCR đọc số trong bảng chính xác hơn nhiều */
 async function ocrPrep(blob,plain){
   const bmp=await createImageBitmap(blob),s=Math.min(4,Math.max(1,3300/bmp.width)),w=Math.round(bmp.width*s),hh=Math.round(bmp.height*s);
-  const c=document.createElement("canvas");c.width=w;c.height=hh;const x=c.getContext("2d",{willReadFrequently:true});x.imageSmoothingQuality="high";x.fillStyle="#fff";x.fillRect(0,0,w,hh);x.drawImage(bmp,0,0,w,hh);
+  const c=document.createElement("canvas");c.width=w;c.height=hh;const x=c.getContext("2d",{willReadFrequently:true});x.imageSmoothingQuality="high";x.fillStyle="#fff";x.fillRect(0,0,w,hh);{let src=bmp,cw=bmp.width,ch=bmp.height;while(cw*2<w){const t=document.createElement("canvas");t.width=cw*2;t.height=ch*2;const tx=t.getContext("2d");tx.imageSmoothingQuality="high";tx.drawImage(src,0,0,t.width,t.height);src=t;cw*=2;ch*=2}x.drawImage(src,0,0,w,hh)}
   const id=x.getImageData(0,0,w,hh),p=id.data,n=w*hh,g=new Uint8Array(n),f=new Uint8Array(n),b=new Uint8Array(n);
   for(let i=0;i<n;i++)g[i]=(p[i*4]*299+p[i*4+1]*587+p[i*4+2]*114)/1000|0;
+  /* làm nét chữ sau khi phóng to */
+  {const t=Uint8Array.from(g);for(let y=1;y<hh-1;y++)for(let xx=1;xx<w-1;xx++){const i=y*w+xx;const v=5*t[i]-t[i-1]-t[i+1]-t[i-w]-t[i+w];g[i]=v<0?0:v>255?255:v}}
   if(plain){f.set(g)}else{
   /* làm phẳng nền: chia cho độ sáng trung bình vùng lân cận, nền xám/xanh thành trắng, chữ vẫn đậm */
   const r=Math.max(8,Math.round(w/50)),W1=w+1,I=new Float64Array(W1*(hh+1));
@@ -338,6 +340,15 @@ async function ocrRead(it){
     it.status="Đang quét ảnh…";renderList();
     const [oV,oE]=await Promise.all([run("vie"),run("eng")]);
     const o=mergeOcr(oV,oE);
+    /* số HĐ chữ nhỏ ở góc trên phải: cắt vùng đó, phóng to gấp đôi rồi đọc lại */
+    if(!o.so||(oV.so&&oE.so&&oV.so!==oE.so)){
+      const H=Math.round(cvs.height*0.2),X0=Math.round(cvs.width*0.4),hc=document.createElement("canvas");hc.width=(cvs.width-X0)*2;hc.height=H*2;const hx=hc.getContext("2d");hx.imageSmoothingQuality="high";hx.drawImage(cvs,X0,0,cvs.width-X0,H,0,0,hc.width,hc.height);
+      it.status="Đọc số hóa đơn…";renderList();
+      const wk=await getWorker("eng");const r=await wk.recognize(hc);const t=norm((r.data.text||"").replace(/[|¦]/g," "));it.raw=(it.raw||"")+"── góc trên phải ──\n"+t+"\n";
+      const q=t.match(/(?:invoice\s*no|\bno\b|\bso\b)[^0-9\n]{0,20}(\d{3,8})\b/)||t.match(/\b(0{2,}\d{1,6})\b/);
+      if(q&&(!o.so||/^\d+$/.test(o.so))){const s=q[1].replace(/^0+(?=\d)/,"");if(s)o.so=s}
+      const k=(r.data.text||"").toUpperCase().match(/\b[12][CK]\d{2}[A-Z]{3}\b/);if(k&&!o.kh)o.kh=k[0];
+    }
     /* thiếu trường quan trọng → quét thêm 1 lượt với cách lọc ảnh khác rồi bù vào */
     if(!o.amt||!o.so||!(o.accs&&o.accs.length)||!(o.mst||o.ten)){
       it.status="Quét bổ sung…";it.prog={vie:0,eng:0};renderList();cvs=await ocrPrep(it.src||it.img,true);
