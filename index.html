@@ -38,7 +38,7 @@ header p{margin:8px 0 0;color:var(--mut);max-width:68ch}
 </style>
 <header class="band">
   <h1>3T-QR · QR chuyển tiền</h1>
-  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 13:45</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
+  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 13:55</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
 </header>
 
 <style>
@@ -203,16 +203,21 @@ function parseText(raw){
   const N=norm(raw),out={};
   const lab=/ma\s*so\s*thue|\bmst\b|tax\s*code/g;let m;const msts=[];
   while((m=lab.exec(N))){const w=N.slice(m.index+m[0].length,m.index+m[0].length+60).replace(/^[^0-9]*/,"").replace(/[\s.]/g,"");const t=w.match(/^(\d{10}-\d{3}|\d{13}|\d{12}|\d{10})/);if(t)msts.push({pos:m.index,v:t[1].length===13&&!t[1].includes("-")?t[1].slice(0,10)+"-"+t[1].slice(10):t[1]})}
-  const bm=N.search(/nguoi\s*mua|don\s*vi\s*mua|ben\s*mua|\bbuyer\b|purchaser|khach\s*hang/);
+  {const seen=new Set(),u=[];for(const x of msts){if(!seen.has(x.v)){seen.add(x.v);u.push(x)}}msts.length=0;msts.push(...u)}
+  const bm=N.search(/nguoi\s*mua|don\s*vi\s*mua|ben\s*mua|\bbuyers?\b|purchaser|khach\s*hang/);
   let b=bm>=0?msts.find(x=>x.pos>bm):null;if(!b)b=msts[1]||msts[0];if(b)out.mst=b.v;
-  const so=N.match(/\bso\s*(?:hoa\s*don\s*)?\(\s*(?:invoice\s*)?no\.?\s*\)\s*[:.]?\s*(\d{1,8})\b/)||N.match(/\bso\s*hoa\s*don\s*[:.]?\s*(\d{1,8})\b/)||N.match(/\binvoice\s*no\.?\s*[:.]?\s*(\d{1,8})\b/)||N.match(/(?:^|\n|\s)(?<!mau\s{0,3})so\s*:\s*(\d{1,8})\b/);
+  const so=N.match(/\bso\s*(?:hoa\s*don\s*)?\(\s*(?:invoice\s*)?no\.?\s*\)\s*[:.]?\s*(\d{1,8})\b/)||N.match(/\bso\s*hoa\s*don\s*[:.]?\s*(\d{1,8})\b/)||N.match(/\binvoice\s*no\.?\s*[:.]?\s*(\d{1,8})\b/)||N.match(/(?:^|\n|\s)(?<!mau\s{0,3})so\s*:\s*(\d{3,8})\b/);
   const so3=so||N.match(/\(\s*(?:invoice\s*)?no\.?\s*\)\s*[:.]?\s*(\d{1,8})\b/);
   if(so3)out.so=so3[1].replace(/^0+(?=\d)/,"");
   else{const s2=/(?:^|\n|\s)(?<!mau\s{0,3})so\s*(?:phieu\s*)?:\s*([a-z0-9][a-z0-9_\/-]{2,24}(?:[ _]\d{1,6}\b)?)/.exec(N);if(s2){const i=s2.index+s2[0].length-s2[1].length;out.so=raw.slice(i,i+s2[1].length).replace(/ /g,"_")}}
-  const kh=raw.match(/[Kk][ýy]\s*hi[ệe]u[^:\n]{0,30}:\s*([0-9][A-Z0-9]{5,7})/);if(kh)out.kh=kh[1];
+  if(!out.so){const z=N.slice(0,Math.max(400,N.length/3)).match(/\b(0{2,}\d{1,6})\b/);if(z&&z[1].length>=7&&z[1].length<=8)out.so=z[1].replace(/^0+(?=\d)/,"")}
+  const kh=raw.match(/[Kk][ýy]\s*hi[ệe]u[^:\n]{0,30}:\s*([0-9][A-Z0-9]{5,7})/);if(kh)out.kh=kh[1];else{const k2=raw.toUpperCase().match(/\b[12][CK]\d{2}[A-Z]{3}\b/);if(k2)out.kh=k2[0]}
   const re=/tong\s*(?:cong\s*)?(?:so\s*)?tien\s*(?:thanh\s*toan|phai\s*thanh\s*toan)|total\s*(?:payment|amount\s*payable)/g;let best=0;
-  while((m=re.exec(N))){const w=N.slice(m.index+m[0].length,m.index+m[0].length+90);if(/^\s*bang\s*chu/.test(w))continue;const t=w.match(/^[^0-9]{0,60}?(\d{1,3}(?:[.,]\d{3})+(?![\d])|\d{1,3}(?: \d{3})+(?![\d.,])|\d[\d.,]*\d|\d)/);if(t){const v=parseAmt(t[1]);if(v>best)best=v}}
+  const moneyIn=w=>{w=w.split(/bang\s*chu|viet\s*bang|amount\s*in\s*words/)[0];let b=0;const r4=/\d{1,3}(?:[.,]\d{3})+(?![\d])|\d{1,3}(?: \d{3})+(?![\d.,])|\d{5,}/g;let q;while((q=r4.exec(w))){const v=parseAmt(q[0]);if(v>b)b=v}return b};
+  while((m=re.exec(N))){const w=N.slice(m.index+m[0].length,m.index+m[0].length+160);if(/^\s*bang\s*chu/.test(w))continue;const v=moneyIn(w);if(v>best)best=v}
   if(!best){const r2=/tong\s*cong(?!\s*tien\s*hang)/g;while((m=r2.exec(N))){const w=N.slice(m.index+m[0].length,m.index+m[0].length+90);const t=w.match(/^[^0-9]{0,60}?(\d{1,3}(?:[.,]\d{3})+(?![\d])|\d{1,3}(?: \d{3})+(?![\d.,])|\d[\d.,]*\d|\d)/);if(t){const v=parseAmt(t[1]);if(v>best)best=v}}}
+  if(!best){/* dự phòng: số tiền lớn nhất dạng 1.234.000 (thường là tổng thanh toán), bỏ dòng STK/điện thoại */
+    for(const ln of N.split("\n")){if(/tai\s*khoan|\btk\b|stk|dien\s*thoai|hotline|tel|account|mst|tax|ma\s*so/.test(ln))continue;const re3=/\b\d{1,3}(?:[.,]\d{3}){1,4}\b/g;let q;while((q=re3.exec(ln))){const v=parseAmt(q[0]);if(v>best)best=v}}}
   if(best)out.amt=best;
   const lines=raw.split("\n");const BRE=/ten\s*don\s*vi(?!\s*ban)|ho\s*ten\s*nguoi\s*mua(?:\s*hang)?|ten\s*nguoi\s*mua|ben\s*mua(?:\s*hang)?|don\s*vi\s*mua(?:\s*hang)?|ten\s*khach\s*hang|khach\s*hang/;
   for(const ln of lines){const n=norm(ln);if(/vui\s*long|quy\s*khach|ban\s*hang\s*\(|\bseller\b/.test(n))continue;const mm=BRE.exec(n);if(mm){const v=ln.slice(mm.index+mm[0].length).replace(/^\s*(\([^)]*\))?\s*[:.]?\s*/,"").trim();if(v.length>2){out.ten=v.replace(/\s{2,}.*$/,"");break}}}
@@ -295,21 +300,25 @@ function mergeOcr(v,e){
   const diff=(a,b)=>{let d=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i])d++;return d};
   const ea=e.accs||[],va=v.accs||[];
   if(va.length){o.accs=va.map(x=>{const m=ea.find(y=>y.acc===x.acc)||ea.find(y=>y.acc.length===x.acc.length&&diff(y.acc,x.acc)<=3)||((e.digits||"").includes(x.acc)?{acc:x.acc,bin:""}:null);return{acc:m?m.acc:x.acc,bin:x.bin||(m&&m.bin)||"",chu:x.chu,ocr:!m?"one":m.acc===x.acc?"ok":"diff",alt:m&&m.acc!==x.acc?x.acc:""}});
+    /* số chỉ 1 lượt đọc ra (bản tiếng Việt) mà bản tiếng Anh có số khác cùng ngân hàng → tin bản tiếng Anh */
+    for(const x of o.accs){if(x.ocr!=="one")continue;const y=ea.find(y=>y.bin&&y.bin===x.bin&&!o.accs.some(z=>z.acc===y.acc));if(y){x.alt=x.acc;x.acc=y.acc;x.ocr="diff"}}
     for(const y of ea)if(!o.accs.some(x=>x.acc===y.acc))o.accs.push(Object.assign({},y,{ocr:"one"}))}
   else o.accs=ea.map(y=>Object.assign({},y,{ocr:"one"}));
   return o;
 }
 /* phóng to ~3300px, xóa đường kẻ bảng: OCR đọc số trong bảng chính xác hơn nhiều */
-async function ocrPrep(blob){
+async function ocrPrep(blob,plain){
   const bmp=await createImageBitmap(blob),s=Math.min(4,Math.max(1,3300/bmp.width)),w=Math.round(bmp.width*s),hh=Math.round(bmp.height*s);
   const c=document.createElement("canvas");c.width=w;c.height=hh;const x=c.getContext("2d",{willReadFrequently:true});x.imageSmoothingQuality="high";x.fillStyle="#fff";x.fillRect(0,0,w,hh);x.drawImage(bmp,0,0,w,hh);
   const id=x.getImageData(0,0,w,hh),p=id.data,n=w*hh,g=new Uint8Array(n),f=new Uint8Array(n),b=new Uint8Array(n);
   for(let i=0;i<n;i++)g[i]=(p[i*4]*299+p[i*4+1]*587+p[i*4+2]*114)/1000|0;
+  if(plain){f.set(g)}else{
   /* làm phẳng nền: chia cho độ sáng trung bình vùng lân cận, nền xám/xanh thành trắng, chữ vẫn đậm */
   const r=Math.max(8,Math.round(w/50)),W1=w+1,I=new Float64Array(W1*(hh+1));
   for(let y=0;y<hh;y++){let s=0;for(let xx=0;xx<w;xx++){s+=g[y*w+xx];I[(y+1)*W1+xx+1]=I[y*W1+xx+1]+s}}
   for(let y=0;y<hh;y++){const y0=Math.max(0,y-r),y1=Math.min(hh,y+r+1);for(let xx=0;xx<w;xx++){const x0=Math.max(0,xx-r),x1=Math.min(w,xx+r+1);const mean=(I[y1*W1+x1]-I[y0*W1+x1]-I[y1*W1+x0]+I[y0*W1+x0])/((y1-y0)*(x1-x0));const v=g[y*w+xx]*255/Math.max(mean*1.08,1);f[y*w+xx]=v>255?255:v}}
-  for(let i=0;i<n;i++)b[i]=f[i]<200?1:0;
+  }
+  for(let i=0;i<n;i++)b[i]=f[i]<(plain?165:200)?1:0;
   /* xóa đường kẻ bảng dài */
   const L=Math.round(w*0.12),LV=Math.round(hh*0.06);
   for(let y=0;y<hh;y++){let s0=-1;for(let xx=0;xx<=w;xx++){const d=xx<w&&b[y*w+xx];if(d&&s0<0)s0=xx;if(!d&&s0>=0){if(xx-s0>=L)for(let k=s0;k<xx;k++)f[y*w+k]=255;s0=-1}}}
@@ -322,13 +331,20 @@ async function ocrRead(it){
   try{
     if(!it.img&&it.pdf)it.img=await pdfImage(it.pdf);
     await loadTess();
-    const cvs=await ocrPrep(it.src||it.img);
+    let cvs=await ocrPrep(it.src||it.img,false);
     it.prog={vie:0,eng:0};
     const run=async(lang)=>{const wk=await getWorker(lang);
       tessCur[lang]=it;const r=await wk.recognize(cvs);tessCur[lang]=null;const t=(r.data.text||"").replace(/[|¦]/g," ");it.raw=(it.raw||"")+"── "+lang+" ──\n"+t+"\n";const o=parseText(t);o.digits=t.replace(/[^\d\n]/g,"");return o};
     it.status="Đang quét ảnh…";renderList();
     const [oV,oE]=await Promise.all([run("vie"),run("eng")]);
-    const o=mergeOcr(oV,oE);for(const k in o)if(o[k]&&!it[k])it[k]=o[k];if(o.accs&&o.accs.length)it.accs=o.accs;applyAccs(it);
+    const o=mergeOcr(oV,oE);
+    /* thiếu trường quan trọng → quét thêm 1 lượt với cách lọc ảnh khác rồi bù vào */
+    if(!o.amt||!o.so||!(o.accs&&o.accs.length)||!(o.mst||o.ten)){
+      it.status="Quét bổ sung…";it.prog={vie:0,eng:0};renderList();cvs=await ocrPrep(it.src||it.img,true);
+      const [pV,pE]=await Promise.all([run("vie"),run("eng")]);const o2=mergeOcr(pV,pE);
+      for(const k of ["amt","so","kh","mst","ten","chu"])if(!o[k]&&o2[k])o[k]=o2[k];
+      o.accs=o.accs||[];for(const a of o2.accs||[]){const x=o.accs.find(y=>y.acc===a.acc);if(x){if(!x.bin)x.bin=a.bin;if(!x.chu)x.chu=a.chu;if(x.ocr!=="ok"&&a.ocr==="ok")x.ocr="ok"}else if(!o.accs.some(y=>y.acc.length===a.acc.length&&[...a.acc].filter((c,i)=>c!==y.acc[i]).length<=2))o.accs.push(a)}}
+    for(const k in o)if(o[k]&&!it[k])it[k]=o[k];if(o.accs&&o.accs.length)it.accs=o.accs;applyAccs(it);
     check(it,"Đã đọc từ ảnh — chị soát lại các ô");
   }catch(e){it.status="Không đọc được ảnh — nhập tay các ô còn thiếu";it.st="w"}
 }
@@ -337,7 +353,7 @@ function fixKnown(x){const K=known(),dd=(a,b)=>{let d=0;for(let i=0;i<a.length;i
   let k=K.find(k=>k.acc===x.acc);
   if(!k){k=K.find(k=>k.acc.length===x.acc.length&&dd(k.acc,x.acc)<=2&&(!x.bin||k.bin===x.bin));if(k){x.fixedFrom=x.acc;x.acc=k.acc}}
   if(k){if(!x.bin)x.bin=k.bin;if(!x.chu)x.chu=k.name}}
-function applyAccs(it){const a=it.accs||[];if(!a.length)return;a.forEach(fixKnown);const pref=LS.get("qrhd.prefAcc",[]);const pick=a.find(x=>pref.includes(x.acc))||a[0];it.stk=pick.acc;it.bin=pick.bin;if(pick.chu)it.chu=pick.chu}
+function applyAccs(it){const a=it.accs||[];if(!a.length)return;a.forEach(fixKnown);const pref=LS.get("qrhd.prefAcc",[]);const pick=a.find(x=>pref.includes(x.acc))||a.find(x=>x.ocr==="ok")||a.find(x=>x.ocr!=="one")||a[0];it.stk=pick.acc;it.bin=pick.bin;if(pick.chu)it.chu=pick.chu}
 function check(it,okMsg){const miss=[!(it.mst||it.ten)&&"MST/tên người mua",!it.so&&"số HĐ",!it.amt&&"số tiền",!acct(it)&&"STK/ngân hàng"].filter(Boolean);if(miss.length){it.status="Thiếu "+miss.join(", ")+" — kiểm tra lại";it.st="w"}else{it.status=okMsg||"Đã đọc đủ thông tin";it.st="k"}}
 
 /* ---------- files ---------- */
