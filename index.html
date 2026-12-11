@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3T-QR · QR chuyển tiền thanh toán hóa đơn</title>
+<meta name="claude:search" content="Công cụ tạo mã VietQR thanh toán từ hóa đơn điện tử: thả file PDF, XML hoặc ảnh chụp hóa đơn, trang tự đọc mã số thuế người mua, số hóa đơn và tổng tiền rồi tạo mã QR chuyển khoản có sẵn số tiền và nội dung. Có thẻ QR để tải hoặc copy gửi khách qua Zalo, email, kèm tin nhắn soạn sẵn. Giống một máy in phiếu thu / QR code generator cho kế toán.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact accounting tool — a cashier's counter, no fuss.
+   IDEA: a payment slip (phiếu thu) that prints itself from the invoice.
+   PICTURE: the QR slip itself, large, beside the invoice tray.
+   COLOUR and TYPE: white ground, ink #14110f, ultramarine #1d2bd8 accent; Spectral titles, Inter body.
+   LAYOUT: tray + fields left, live slip right; stacked drop → slip → fields on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mut:light-dark(#5d5f6b,#9a9cb0);--line:light-dark(#dcdde3,#2a2c40);--soft:light-dark(#f3f4f8,#161828);--acc:light-dark(#1d2bd8,#7f89ff);--accink:#fff;--warn:light-dark(#a3470b,#f3a368);--ok:light-dark(#11724a,#5fd3a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-weight:500}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.drop:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+label{display:block;font-size:13px;color:var(--mut);margin:0 0 4px}
+.small{font-size:13px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding-bottom:0}
+header h1{font-size:clamp(30px,4vw,44px)}
+header p{margin:8px 0 0;color:var(--mut);max-width:68ch}
+</style>
+<header class="band">
+  <h1>3T-QR · QR chuyển tiền</h1>
+  <p>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);max-width:1240px;margin:0 auto;align-items:start}
+.col{display:grid;gap:18px}
+.drop{border:2px dashed var(--acc);border-radius:16px;padding:26px 20px;text-align:center;background:var(--soft);cursor:pointer;transition:background .15s}
+.drop.on{background:light-dark(#e6e8ff,#1d2050)}
+.drop b{display:block;font-size:19px;margin-bottom:4px}
+.drop .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.paste{margin-top:14px;min-height:56px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:10px 14px;color:var(--mut);font-size:15px;cursor:text;caret-color:transparent}
+.paste:focus{outline:3px solid var(--acc);outline-offset:2px;color:var(--ink)}
+.panel{border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel h2{font-size:22px;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.full{grid-column:1/-1}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.list li button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:left;padding:10px 12px;height:auto;background:var(--bg)}
+.list li button[aria-current=true]{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.list .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list .a{font-weight:600;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.list .s{font-size:13px;color:var(--mut);grid-column:1/-1}
+.list .s.w{color:var(--warn)}.list .s.k{color:var(--ok)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chips button{min-height:36px;font-size:14px;padding:0 12px;border-radius:999px}
+.cnt{font-size:13px;margin-top:4px;color:var(--mut)}.cnt.w{color:var(--warn)}
+.accs{display:grid;gap:8px}
+.accs button{height:auto;padding:10px 14px;text-align:left;background:var(--bg);display:grid;gap:2px}
+.accs button[aria-checked=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.accs b{font-variant-numeric:tabular-nums}.accs span{font-size:13px;color:var(--mut)}
+.slip{position:sticky;top:16px}
+.slip .img{background:#fff;border-radius:16px;border:1px solid var(--line);overflow:hidden;box-shadow:0 18px 40px -24px rgba(20,17,60,.45)}
+.slip img{display:block;width:100%;height:auto}
+.slip .act{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.slip .act button{flex:1 1 140px}
+.note{margin-top:8px;min-height:1.4em}
+textarea{min-height:170px;resize:vertical;line-height:1.5}
+.empty{padding:14px;border-radius:10px;background:var(--soft);color:var(--mut);font-size:15px}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.slip{position:static}.c-left{display:contents}.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}.wrap>.slip{order:2}}
+@media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="band">
+<div class="wrap">
+  <div class="col c-left">
+    <div class="drop o1" id="drop" tabindex="0" role="button" aria-label="Chọn hoặc thả file hóa đơn">
+      <b>Thả hóa đơn vào đây</b>
+      <span class="small">PDF, XML hóa đơn điện tử, phiếu xuất kho, ảnh JPG/PNG — hoặc bấm <b style="display:inline;font-size:inherit">Ctrl+V</b> để dán ảnh chụp màn hình</span>
+      <div class="btns">
+        <button class="pri" type="button" id="pick">Chọn file</button>
+        <button type="button" id="cam">Chụp ảnh</button>
+        <button type="button" id="pasteBtn">Dán</button>
+        <button type="button" id="manual">Nhập tay</button>
+      </div>
+      <div class="paste" id="pasteBox" contenteditable="true" role="textbox" aria-label="Ô dán ảnh hoặc chữ hóa đơn" spellcheck="false">Sao chép ảnh phiếu → bấm vào đây → chuột phải chọn <b style="display:inline;font-size:inherit;margin:0 4px">Dán</b> (điện thoại: nhấn giữ → Dán)</div>
+      <input type="file" id="fileIn" multiple accept=".pdf,.xml,image/*,application/pdf,text/xml" hidden>
+      <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+    </div>
+
+    <section class="panel o3" aria-labelledby="hList">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 id="hList" style="margin:0">Hóa đơn đã thả</h2><button type="button" id="btnClear" hidden>Xóa hết</button></div>
+      <ul class="list" id="list"></ul>
+      <div class="empty" id="listEmpty">Chưa có hóa đơn nào. Thả file ở trên, hoặc bấm “Nhập tay”.</div>
+    </section>
+
+    <section class="panel o4" aria-labelledby="hInv">
+      <h2 id="hInv">Thông tin hóa đơn</h2>
+      <div class="grid2">
+        <div><label for="fMst">MST người mua</label><input id="fMst" inputmode="numeric" autocomplete="off"></div>
+        <div><label for="fSo">Số hóa đơn / số phiếu</label><input id="fSo" autocomplete="off"></div>
+        <div class="full"><label for="fTen">Tên người mua</label><input id="fTen" autocomplete="off"></div>
+        <div><label for="fKh">Ký hiệu</label><input id="fKh" autocomplete="off"></div>
+        <div><label for="fAmt">Tổng tiền thanh toán (đ)</label><input id="fAmt" inputmode="numeric" autocomplete="off"></div>
+        <div class="full" id="accPick" hidden><label>Hóa đơn có nhiều tài khoản — chọn tài khoản nhận</label><div class="accs" id="accs" role="radiogroup"></div></div>
+        <div><label for="fStk">Số tài khoản nhận</label><input id="fStk" inputmode="numeric" autocomplete="off"></div>
+        <div><label for="fBank">Ngân hàng</label><select id="fBank"></select></div>
+        <div class="full"><label for="fChu">Chủ tài khoản (người bán)</label><input id="fChu" autocomplete="off"></div>
+        <div class="full">
+          <label for="fInfo">Nội dung chuyển khoản</label><input id="fInfo" autocomplete="off" maxlength="99">
+          <div class="cnt" id="cnt"></div>
+        </div>
+      </div>
+    </section>
+
+    <details class="panel o5" id="pfBox">
+      <summary style="cursor:pointer;min-height:32px"><h2 style="display:inline">Tài khoản mặc định</h2> <span class="small" id="pfSum"></span></summary>
+      <div class="grid2" style="margin-top:14px">
+        <div class="full"><label for="pfSel">Đang dùng</label><select id="pfSel"></select></div>
+        <div class="full"><label for="pfBank">Ngân hàng</label><select id="pfBank"></select></div>
+        <div><label for="pfAcc">Số tài khoản</label><input id="pfAcc" inputmode="numeric" autocomplete="off"></div>
+        <div><label for="pfName">Chủ tài khoản</label><input id="pfName" autocomplete="off" placeholder="CONG TY ..."></div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button type="button" class="pri" id="pfSave">Lưu tài khoản</button>
+        <button type="button" id="pfNew">Thêm tài khoản khác</button>
+        <button type="button" id="pfDel">Xóa</button>
+      </div>
+      <p class="small" style="margin:10px 0 0">Chỉ dùng khi hóa đơn không ghi số tài khoản. Lưu trong trình duyệt này, không gửi đi đâu.</p>
+    </details>
+  </div>
+
+  <aside class="slip" aria-labelledby="hSlip">
+    <h2 id="hSlip" style="font-size:22px;margin-bottom:12px">Mã QR gửi khách</h2>
+    <div class="img"><img id="card" alt="Thẻ mã QR thanh toán"></div>
+    <div class="act">
+      <button type="button" class="pri" id="btnDl">Tải ảnh QR</button>
+      <button type="button" id="btnCopyImg">Copy ảnh</button>
+    </div>
+    <p class="small note" id="actNote">Trên điện thoại có thể nhấn giữ ảnh để lưu.</p>
+    <label for="msg" style="margin-top:10px">Tin nhắn gửi kèm</label>
+    <textarea id="msg"></textarea>
+    <div class="act"><button type="button" id="btnCopyMsg">Copy tin nhắn</button></div>
+  </aside>
+</div>
+</main>
+<footer class="band small" style="text-align:center">3T-QR · © 2026 3T · Mã nguồn mở MIT · Mọi xử lý diễn ra ngay trên trình duyệt, chứng từ không được gửi đi đâu.</footer>
+<canvas id="cv" width="760" height="1080" hidden></canvas>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const BANKS=[["970436","Vietcombank"],["970418","BIDV"],["970415","VietinBank"],["970405","Agribank"],["970407","Techcombank"],["970422","MB Bank"],["970416","ACB"],["970432","VPBank"],["970423","TPBank"],["970403","Sacombank"],["970437","HDBank"],["970441","VIB"],["970443","SHB"],["970431","Eximbank"],["970426","MSB"],["970448","OCB"],["970440","SeABank"],["970449","LPBank"],["970428","Nam A Bank"],["970425","ABBANK"],["970409","Bac A Bank"],["970454","BVBank"],["970452","KienlongBank"],["970412","PVcomBank"],["970419","NCB"],["970400","Saigonbank"],["970427","VietABank"],["970430","PGBank"],["970433","Vietbank"],["970429","SCB"],["970406","DongA Bank"],["970438","BaoViet Bank"],["970408","GPBank"],["970414","MBV (OceanBank)"],["970444","CBBank"],["970421","VRB"],["970434","Indovina"],["970424","Shinhan Bank"],["970457","Woori Bank"],["970458","UOB"],["970439","Public Bank"],["970442","Hong Leong"],["422589","CIMB"],["546034","CAKE by VPBank"],["546035","Ubank by VPBank"],["963388","Timo"]];
+const bankName=b=>(BANKS.find(x=>x[0]===b)||[,""])[1];
+const ALIAS=[["970403",/sacombank|sai\s*gon\s*thuong\s*tin/],["970400",/saigonbank|sai\s*gon\s*cong\s*thuong/],["970443",/\bshb\b|sai\s*gon\s*-?\s*ha\s*noi/],["970429",/\bscb\b/],["970436",/vietcombank|\bvcb\b|ngoai\s*thuong/],["970418",/\bbidv\b|dau\s*tu\s*(va|&)\s*phat\s*trien/],["970415",/vietinbank|\bctg\b|cong\s*thuong/],["970405",/agribank|nong\s*nghiep/],["970407",/techcombank|\btcb\b|ky\s*thuong/],["970422",/mb\s*bank|\bmb\b|quan\s*doi/],["970416",/\bacb\b|a\s*chau/],["970432",/vpbank|thinh\s*vuong(?!\s*va)/],["970423",/tpbank|tien\s*phong/],["970437",/hdbank|phat\s*trien\s*(tp|thanh\s*pho)/],["970441",/\bvib\b|quoc\s*te/],["970431",/eximbank|xuat\s*nhap\s*khau/],["970426",/\bmsb\b|hang\s*hai/],["970448",/\bocb\b|phuong\s*dong/],["970440",/seabank|dong\s*nam\s*a/],["970449",/lpbank|lienviet|loc\s*phat|buu\s*dien\s*lien\s*viet/],["970428",/nam\s*a\b/],["970425",/abbank|an\s*binh/],["970409",/bac\s*a\b/],["970454",/bvbank|ban\s*viet/],["970452",/kienlong|kien\s*long/],["970412",/pvcombank|dai\s*chung/],["970419",/\bncb\b|quoc\s*dan/],["970427",/vietabank|viet\s*a\b/],["970430",/pgbank|xang\s*dau|thinh\s*vuong\s*va\s*phat\s*trien/],["970433",/vietbank|viet\s*nam\s*thuong\s*tin/],["970406",/dong\s*a\b/],["970438",/bao\s*viet/],["970408",/gpbank|dau\s*khi\s*toan\s*cau/],["970424",/shinhan/],["970457",/woori/],["970458",/\buob\b/],["970439",/public\s*bank/],["970442",/hong\s*leong/],["422589",/cimb/],["970414",/oceanbank|dai\s*duong|\bmbv\b/],["970444",/cbbank|xay\s*dung/],["970421",/\bvrb\b|viet\s*-?\s*nga/],["970434",/indovina/]];
+function bankFrom(s){const n=norm(String(s||""));let best=null,bi=1e9;for(const [bin,re] of ALIAS){const m=n.match(re);if(m&&m.index<bi){bi=m.index;best=bin}}return best||""}
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const S={profiles:LS.get("qrhd.profiles",[]),active:LS.get("qrhd.active",0),tpl:LS.get("qrhd.tpl","{MST} thanh toan hoa don so {SO}"),items:[],sel:-1};
+const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+let sampleNS=null,dlNS=null;
+use("sample").then(s=>{sampleNS=s;syncAI()});
+use("downloads").then(d=>{dlNS=d});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>n?Number(n).toLocaleString("vi-VN"):"";
+const digits=s=>String(s||"").replace(/\D/g,"");
+const unacc=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[đĐ]/g,m=>m==="đ"?"d":"D");
+const norm=s=>s.split("").map(ch=>ch==="đ"||ch==="Đ"?"d":(ch.normalize("NFD")[0]||ch).toLowerCase().charAt(0)||ch).join("");
+const cleanInfo=s=>unacc(s).replace(/[^A-Za-z0-9 _-]+/g," ").replace(/\s+/g," ").trim();
+pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+/* ---------- VietQR payload ---------- */
+const tlv=(id,v)=>id+String(v.length).padStart(2,"0")+v;
+function crc16(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++){c=(c&0x8000)?((c<<1)^0x1021):(c<<1);c&=0xFFFF}}return c.toString(16).toUpperCase().padStart(4,"0")}
+function vietqr(bin,acc,amount,info){
+  let p=tlv("00","01")+tlv("01",amount?"12":"11")+tlv("38",tlv("00","A000000727")+tlv("01",tlv("00",bin)+tlv("01",acc))+tlv("02","QRIBFTTA"))+tlv("53","704");
+  if(amount)p+=tlv("54",String(amount));
+  p+=tlv("58","VN");
+  if(info)p+=tlv("62",tlv("08",info));
+  p+="6304";return p+crc16(p);
+}
+
+/* ---------- parsing ---------- */
+function parseText(raw){
+  const N=norm(raw),out={};
+  const lab=/ma\s*so\s*thue|\bmst\b|tax\s*code/g;let m;const msts=[];
+  while((m=lab.exec(N))){const w=N.slice(m.index+m[0].length,m.index+m[0].length+60).replace(/^[^0-9]*/,"").replace(/[\s.]/g,"");const t=w.match(/^(\d{10}-\d{3}|\d{13}|\d{12}|\d{10})/);if(t)msts.push({pos:m.index,v:t[1].length===13&&!t[1].includes("-")?t[1].slice(0,10)+"-"+t[1].slice(10):t[1]})}
+  const bm=N.search(/nguoi\s*mua|don\s*vi\s*mua|ben\s*mua|\bbuyer\b|purchaser|khach\s*hang/);
+  let b=bm>=0?msts.find(x=>x.pos>bm):null;if(!b)b=msts[1]||msts[0];if(b)out.mst=b.v;
+  const so=N.match(/\bso\s*(?:hoa\s*don\s*)?\(\s*(?:invoice\s*)?no\.?\s*\)\s*[:.]?\s*(\d{1,8})\b/)||N.match(/\bso\s*hoa\s*don\s*[:.]?\s*(\d{1,8})\b/)||N.match(/\binvoice\s*no\.?\s*[:.]?\s*(\d{1,8})\b/)||N.match(/(?:^|\n|\s)(?<!mau\s{0,3})so\s*:\s*(\d{1,8})\b/);
+  if(so)out.so=so[1].replace(/^0+(?=\d)/,"");
+  else{const s2=/(?:^|\n|\s)(?<!mau\s{0,3})so\s*(?:phieu\s*)?:\s*([a-z0-9][a-z0-9_\/-]{2,24})/.exec(N);if(s2){const i=s2.index+s2[0].length-s2[1].length;out.so=raw.slice(i,i+s2[1].length)}}
+  const kh=raw.match(/[Kk][ýy]\s*hi[ệe]u[^:\n]{0,30}:\s*([0-9][A-Z0-9]{5,7})/);if(kh)out.kh=kh[1];
+  const re=/tong\s*(?:cong\s*)?(?:so\s*)?tien\s*(?:thanh\s*toan|phai\s*thanh\s*toan)|total\s*(?:payment|amount\s*payable)/g;let best=0;
+  while((m=re.exec(N))){const w=N.slice(m.index+m[0].length,m.index+m[0].length+90);if(/^\s*bang\s*chu/.test(w))continue;const t=w.match(/^[^0-9]{0,60}?(\d[\d.,]*\d|\d)/);if(t){const v=parseAmt(t[1]);if(v>best)best=v}}
+  if(!best){const r2=/tong\s*cong(?!\s*tien\s*hang)/g;while((m=r2.exec(N))){const w=N.slice(m.index+m[0].length,m.index+m[0].length+90);const t=w.match(/^[^0-9]{0,60}?(\d[\d.,]*\d|\d)/);if(t){const v=parseAmt(t[1]);if(v>best)best=v}}}
+  if(best)out.amt=best;
+  const lines=raw.split("\n");const BRE=/ten\s*don\s*vi(?!\s*ban)|ho\s*ten\s*nguoi\s*mua(?:\s*hang)?|ten\s*nguoi\s*mua|ben\s*mua(?:\s*hang)?|don\s*vi\s*mua(?:\s*hang)?|ten\s*khach\s*hang|khach\s*hang/;
+  for(const ln of lines){const n=norm(ln);if(/vui\s*long|quy\s*khach|ban\s*hang\s*\(|\bseller\b/.test(n))continue;const mm=BRE.exec(n);if(mm){const v=ln.slice(mm.index+mm[0].length).replace(/^\s*(\([^)]*\))?\s*[:.]?\s*/,"").trim();if(v.length>2){out.ten=v.replace(/\s{2,}.*$/,"");break}}}
+  const sl=/so\s*tai\s*khoan|so\s*tk\b|\bstk\b|\btk\s*:|account\s*(?:no|number)|bank\s*account/g;const stks=[];
+  while((m=sl.exec(N))){const rest=N.slice(m.index+m[0].length,m.index+m[0].length+200);const t=rest.match(/^[^0-9\n]{0,45}?(\d[\d .-]{4,24}\d)/);if(!t)continue;const acc=t[1].replace(/\D/g,"");if(acc.length<6||acc.length>19)continue;let w=rest.slice(t.index+t[0].length);const cut=w.search(/so\s*tai\s*khoan|so\s*tk\b|ma\s*so\s*thue|dien\s*thoai|\bmst\b/);if(cut>=0)w=w.slice(0,cut);
+    const wStart=m.index+m[0].length+t.index+t[0].length;let chu="";const th=/(ten\s*thu\s*huong|chu\s*tai\s*khoan|chu\s*tk|account\s*name)[^:\n]{0,20}:\s*/.exec(w);if(th){const a=wStart+th.index+th[0].length;chu=raw.slice(a,a+120).split("\n")[0].replace(/\s{2,}.*$/,"").trim()}
+    if(!stks.some(x=>x.acc===acc))stks.push({pos:m.index,acc,bin:bankFrom(w.slice(0,160))||bankFrom(N.slice(Math.max(0,m.index-80),m.index)),chu})}
+  out.accs=stks.filter(x=>bm<0||x.pos<bm||!/nguoi\s*mua|ben\s*mua/.test(N.slice(bm,x.pos))).map(x=>({acc:x.acc,bin:x.bin,chu:x.chu}));if(!out.accs.length)out.accs=stks.map(x=>({acc:x.acc,bin:x.bin,chu:x.chu}));
+  for(const ln of lines){const n=norm(ln);const i=n.search(/don\s*vi\s*ban|ten\s*nguoi\s*ban|\bseller\b/);if(i>=0){const c=ln.indexOf(":",i);const v=c>=0?ln.slice(c+1).trim():"";if(v.length>2){out.chu=v.replace(/\s{2,}.*$/,"");break}}}
+  if(!out.chu){for(const ln of lines){if(/^\s*(cong\s*ty|chi\s*nhanh|ho\s*kinh\s*doanh|doanh\s*nghiep)/.test(norm(ln))){out.chu=ln.trim();break}}}
+  for(const a of out.accs)if(!a.chu)a.chu=out.chu||"";
+  return out;
+}
+function parseAmt(s){s=String(s).trim().replace(/[.,]\d{1,2}$/,"");return Number(s.replace(/[^\d]/g,""))||0}
+function parseXml(txt){
+  const d=new DOMParser().parseFromString(txt,"text/xml"),g=(root,tag)=>{const e=root&&root.getElementsByTagName(tag)[0];return e?e.textContent.trim():""};
+  const nm=d.getElementsByTagName("NMua")[0],tt=d.getElementsByTagName("TToan")[0];
+  const out={mst:g(nm,"MST"),ten:g(nm,"Ten")||g(nm,"HVTNMHang"),so:g(d,"SHDon").replace(/^0+(?=\d)/,""),kh:(g(d,"KHMSHDon")+g(d,"KHHDon"))};
+  const nb=d.getElementsByTagName("NBan")[0];out.chu=g(nb,"Ten");out.stk=g(nb,"STKNHang").replace(/\D/g,"");out.bin=bankFrom(g(nb,"TNHang"));out.accs=out.stk?[{acc:out.stk,bin:out.bin,chu:out.chu}]:[];
+  const a=g(tt,"TgTTTBSo");if(a)out.amt=Math.round(Number(a))||0;return out;
+}
+async function pdfLoad(buf){return pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise}
+async function pdfText(doc){
+  let all="";
+  for(let p=1;p<=Math.min(doc.numPages,4);p++){
+    const pg=await doc.getPage(p),tc=await pg.getTextContent(),rows=new Map();
+    for(const it of tc.items){if(!it.str)continue;const y=Math.round(it.transform[5]/3);if(!rows.has(y))rows.set(y,[]);rows.get(y).push(it)}
+    const ys=[...rows.keys()].sort((a,b)=>b-a);
+    for(const y of ys){all+=rows.get(y).sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(" ").replace(/\s{2,}/g," ")+"\n"}
+  }
+  return all;
+}
+async function pdfImage(doc){const pg=await doc.getPage(1),vp=pg.getViewport({scale:2}),c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;return toJpeg(c)}
+function toJpeg(c){const k=Math.min(1,1600/Math.max(c.width,c.height));let t=c;if(k<1){t=document.createElement("canvas");t.width=c.width*k;t.height=c.height*k;t.getContext("2d").drawImage(c,0,0,t.width,t.height)}return new Promise(r=>t.toBlob(r,"image/jpeg",.85))}
+async function imgBlob(file){const url=URL.createObjectURL(file);const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=url});const c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0);URL.revokeObjectURL(url);return toJpeg(c)}
+
+/* ---------- AI read ---------- */
+const PROMPT='Đây là ảnh một chứng từ bán hàng Việt Nam (hóa đơn GTGT, hóa đơn bán hàng hoặc phiếu xuất kho). Đọc và trả về DUY NHẤT một JSON: {"mst_nguoi_mua":"mã số thuế của NGƯỜI MUA (không phải người bán), chỉ chữ số và dấu -","ten_nguoi_mua":"tên đơn vị mua / bên mua hàng / khách hàng","so_hoa_don":"số hóa đơn hoặc số phiếu, giữ nguyên chữ và số (với hóa đơn chỉ có số thì bỏ số 0 ở đầu)","ky_hieu":"ký hiệu hóa đơn, ví dụ 1C26TAA","tong_thanh_toan":số nguyên VND của dòng tổng cộng tiền thanh toán,"ten_nguoi_ban":"tên đơn vị bán","tai_khoan":[{"so_tai_khoan":"chỉ chữ số","ngan_hang":"tên ngân hàng","chu_tai_khoan":"tên thụ hưởng / chủ tài khoản nếu có"}] — liệt kê TẤT CẢ tài khoản nhận tiền của bên bán ghi trên chứng từ, theo thứ tự}. Trường nào không thấy thì để chuỗi rỗng hoặc 0.';
+async function aiRead(it){
+  if(!sampleNS)return ocrRead(it);
+  it.status="Claude đang đọc hóa đơn…";it.st="";renderList();
+  try{
+    if(!it.img&&it.pdf)it.img=await pdfImage(it.pdf);
+    const r=await sampleNS.json(PROMPT,{images:[it.img],modelTier:"default"});
+    if(r&&typeof r==="object"){
+      if(r.mst_nguoi_mua)it.mst=String(r.mst_nguoi_mua).replace(/[^\d-]/g,"");
+      if(r.ten_nguoi_mua)it.ten=String(r.ten_nguoi_mua);
+      if(r.so_hoa_don){const s=String(r.so_hoa_don).trim();it.so=/^\d+$/.test(s)?s.replace(/^0+(?=\d)/,""):s.replace(/[^A-Za-z0-9_\/-]/g,"")}
+      if(r.ky_hieu)it.kh=String(r.ky_hieu);
+      if(Number(r.tong_thanh_toan))it.amt=Math.round(Number(r.tong_thanh_toan));
+      if(r.ten_nguoi_ban)it.chu=String(r.ten_nguoi_ban);
+      if(Array.isArray(r.tai_khoan)){const a=r.tai_khoan.map(x=>({acc:String(x&&x.so_tai_khoan||"").replace(/\D/g,""),bin:bankFrom(x&&x.ngan_hang),chu:String(x&&x.chu_tai_khoan||it.chu||"")})).filter(x=>x.acc.length>=6);if(a.length)it.accs=a}
+    }
+    applyAccs(it);check(it,"Claude đã đọc — chị soát lại các ô");
+  }catch(e){it.status=e&&e.code==="rate_limited"?"Claude đang bận, thử lại sau ít phút":"Chưa đọc được — nhập tay các ô còn thiếu";it.st="w"}
+}
+let tessP=null;
+function loadTess(){return tessP||(tessP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";s.onload=ok;s.onerror=no;document.head.appendChild(s)}))}
+async function ocrRead(it){
+  it.status="Đang nhận dạng chữ trên ảnh (lần đầu hơi lâu)…";it.st="";renderList();
+  try{
+    if(!it.img&&it.pdf)it.img=await pdfImage(it.pdf);
+    await loadTess();
+    const r=await Tesseract.recognize(it.img,"vie",{logger:m=>{if(m.status==="recognizing text"){it.status="Đang nhận dạng chữ… "+Math.round(m.progress*100)+"%";renderList()}}});
+    const o=parseText(r.data.text||"");for(const k in o)if(o[k]&&!it[k])it[k]=o[k];if(o.accs&&o.accs.length)it.accs=o.accs;applyAccs(it);
+    check(it,"Đã đọc từ ảnh — chị soát lại các ô");
+  }catch(e){it.status="Không đọc được ảnh — nhập tay các ô còn thiếu";it.st="w"}
+}
+function applyAccs(it){const a=it.accs||[];if(!a.length)return;const pref=LS.get("qrhd.prefAcc",[]);const pick=a.find(x=>pref.includes(x.acc))||a[0];it.stk=pick.acc;it.bin=pick.bin;if(pick.chu)it.chu=pick.chu}
+function check(it,okMsg){const miss=[!(it.mst||it.ten)&&"MST/tên người mua",!it.so&&"số HĐ",!it.amt&&"số tiền",!acct(it)&&"STK/ngân hàng"].filter(Boolean);if(miss.length){it.status="Thiếu "+miss.join(", ")+" — kiểm tra lại";it.st="w"}else{it.status=okMsg||"Đã đọc đủ thông tin";it.st="k"}}
+
+/* ---------- files ---------- */
+let uid=0;
+async function handleFiles(files){
+  for(const f of files){
+    const it={id:++uid,file:f.name,mst:"",ten:"",so:"",kh:"",amt:0,stk:"",bin:"",chu:"",info:null,status:"Đang đọc…",st:""};
+    S.items.push(it);if(S.sel<0||S.items.length===1)S.sel=S.items.length-1;renderAll();
+    try{
+      const ext=(f.name.split(".").pop()||"").toLowerCase();
+      if(ext==="xml"||f.type.includes("xml")){Object.assign(it,parseXml(await f.text()));applyAccs(it);check(it)}
+      else if(ext==="pdf"||f.type==="application/pdf"){
+        it.pdf=await pdfLoad(new Uint8Array(await f.arrayBuffer()));const t=await pdfText(it.pdf);
+        if(t.replace(/\s/g,"").length>60){Object.assign(it,parseText(t));applyAccs(it);check(it);if(it.st==="w"&&sampleNS)await aiRead(it)}
+        else await aiRead(it);
+      }else if(f.type.startsWith("image/")){it.img=await imgBlob(f);await aiRead(it)}
+      else{it.status="Không nhận dạng được loại file";it.st="w"}
+    }catch(e){it.status="Không mở được file — nhập tay";it.st="w"}
+    renderAll();
+  }
+}
+const drop=$("drop");
+$("pick").onclick=e=>{e.stopPropagation();$("fileIn").click()};
+$("cam").onclick=e=>{e.stopPropagation();$("camIn").click()};
+$("manual").onclick=e=>{e.stopPropagation();S.items.push({id:++uid,file:"Nhập tay",mst:"",ten:"",so:"",kh:"",amt:0,stk:"",bin:"",chu:"",info:null,status:"Nhập thông tin bên dưới",st:""});S.sel=S.items.length-1;renderAll();$("fMst").focus()};
+drop.onclick=()=>$("fileIn").click();
+drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("fileIn").click()}};
+["fileIn","camIn"].forEach(id=>$(id).onchange=e=>{handleFiles([...e.target.files]);e.target.value=""});
+drop.ondragover=e=>{e.preventDefault();drop.classList.add("on")};
+drop.ondragleave=()=>drop.classList.remove("on");
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove("on");handleFiles([...e.dataTransfer.files])};
+function fromClip(dt){const fs=[...(dt.files||[])];if(!fs.length)for(const it of dt.items||[]){if(it.kind==="file"){const f=it.getAsFile();if(f)fs.push(f)}}return fs}
+function handleText(t){const it={id:++uid,file:"Chữ đã dán",mst:"",ten:"",so:"",kh:"",amt:0,stk:"",bin:"",chu:"",info:null,status:"",st:""};Object.assign(it,parseText(t));applyAccs(it);check(it);S.items.push(it);S.sel=S.items.length-1;renderAll()}
+document.addEventListener("paste",e=>{const dt=e.clipboardData;if(!dt)return;const inField=e.target.closest&&e.target.closest("input,textarea,select");if(inField)return;e.preventDefault();
+  const fs=fromClip(dt).map((f,i)=>f.name&&f.name!=="image.png"?f:new File([f],"Ảnh dán "+(++uid)+".png",{type:f.type||"image/png"}));
+  if(fs.length){handleFiles(fs);flash("Đã nhận ảnh — đang đọc…");return}
+  const t=dt.getData("text/plain")||"";if(t.replace(/\s/g,"").length>40){handleText(t);flash("Đã nhận chữ đã dán");return}
+  flash("Chưa thấy ảnh trong bộ nhớ tạm — chị sao chép ảnh phiếu trước rồi dán lại")});
+const pb=$("pasteBox"),pbText=pb.innerHTML;
+function flash(t){pb.textContent=t;clearTimeout(flash.t);flash.t=setTimeout(()=>{pb.innerHTML=pbText},3500)}
+pb.addEventListener("click",e=>e.stopPropagation());
+pb.addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)&&e.key.length===1)e.preventDefault()});
+pb.addEventListener("input",()=>{pb.innerHTML=pbText});
+pb.addEventListener("drop",e=>e.stopPropagation(),true);
+$("pasteBtn").onclick=async e=>{e.stopPropagation();
+  try{const items=await navigator.clipboard.read();const fs=[];for(const ci of items){const ty=ci.types.find(t=>t.startsWith("image/"));if(ty){const b=await ci.getType(ty);fs.push(new File([b],"Ảnh dán "+(++uid)+"."+ty.split("/")[1],{type:ty}))}}
+    if(fs.length){handleFiles(fs);flash("Đã nhận ảnh — đang đọc…");return}
+    const t=await navigator.clipboard.readText().catch(()=>"");if(t&&t.replace(/\s/g,"").length>40){handleText(t);flash("Đã nhận chữ đã dán");return}
+    flash("Bộ nhớ tạm chưa có ảnh — chị sao chép ảnh phiếu trước");
+  }catch(err){pb.focus();flash("Trình duyệt không cho nút đọc bộ nhớ tạm — chị nhấn Ctrl+V, hoặc chuột phải vào ô này chọn Dán")}};
+
+/* ---------- profiles ---------- */
+$("pfBank").innerHTML=BANKS.map(b=>`<option value="${b[0]}">${esc(b[1])}</option>`).join("");
+const prof=()=>S.profiles[S.active]||null;
+function acct(it){if(it&&it.stk&&it.bin)return{bin:it.bin,acc:it.stk,name:cleanInfo(it.chu).toUpperCase()};return prof()}
+function renderPf(){
+  const p=prof();
+  $("pfSel").innerHTML=S.profiles.length?S.profiles.map((x,i)=>`<option value="${i}">${esc(bankName(x.bin)+" · "+x.acc+(x.name?" · "+x.name:""))}</option>`).join(""):'<option value="">Chưa có tài khoản</option>';
+  $("pfSel").value=String(S.active);
+  $("pfBank").value=p?p.bin:"970418";$("pfAcc").value=p?p.acc:"";$("pfName").value=p?p.name:"";
+  $("pfSum").textContent=p?"— "+bankName(p.bin)+" "+p.acc:"— chưa nhập";
+  $("pfBox").open=false;
+}
+$("pfSel").onchange=e=>{S.active=Number(e.target.value)||0;LS.set("qrhd.active",S.active);renderPf();renderOut()};
+$("pfSave").onclick=()=>{const acc=digits($("pfAcc").value);if(!acc){$("pfAcc").focus();return}const p={bin:$("pfBank").value,acc,name:cleanInfo($("pfName").value).toUpperCase()};if(S.profiles[S.active])S.profiles[S.active]=p;else{S.profiles.push(p);S.active=S.profiles.length-1}LS.set("qrhd.profiles",S.profiles);LS.set("qrhd.active",S.active);renderPf();renderOut()};
+$("pfNew").onclick=()=>{S.active=S.profiles.length;$("pfAcc").value="";$("pfName").value="";$("pfAcc").focus();$("pfSum").textContent="— đang thêm mới"};
+$("pfDel").onclick=()=>{if(!S.profiles[S.active])return;S.profiles.splice(S.active,1);S.active=0;LS.set("qrhd.profiles",S.profiles);LS.set("qrhd.active",0);renderPf();renderOut()};
+
+/* ---------- editor ---------- */
+const cur=()=>S.items[S.sel]||null;
+const isPersonal=name=>{const n=norm(String(name||""));return n.trim().length>3&&!/cong\s*ty|\bcty\b|tnhh|co\s*phan|\bctcp\b|chi\s*nhanh|doanh\s*nghiep|\bdntn\b|ho\s*kinh\s*doanh|hop\s*tac\s*xa|van\s*phong|truong\s*(thpt|thcs|dai\s*hoc|tieu\s*hoc|mam\s*non|cao\s*dang|trung\s*hoc)|benh\s*vien|\bubnd\b/.test(n)};
+const today8=()=>{const d=new Date();return String(d.getDate()).padStart(2,"0")+String(d.getMonth()+1).padStart(2,"0")+d.getFullYear()};
+const infoOf=it=>it.info!=null?it.info:(acct(it)&&isPersonal(acct(it).name))?cleanInfo("CT_"+(it.so||"")+"_"+today8()).replace(/ /g,"_"):cleanInfo(S.tpl.replace(/\{MST\}/g,it.mst||it.ten||"").replace(/\{SO\}/g,it.so||"").replace(/\{KH\}/g,it.kh||""));
+function renderList(){
+  $("listEmpty").hidden=S.items.length>0;
+  $("list").innerHTML=S.items.map((it,i)=>`<li><button type="button" data-i="${i}" aria-current="${i===S.sel}"><span class="t">${esc(it.so?"HĐ "+it.so:it.file)}${it.ten?" · "+esc(it.ten):""}</span><span class="a">${it.amt?esc(money(it.amt))+" đ":""}</span><span class="s ${it.st}">${esc((it.mst?"MST "+it.mst+" · ":"")+it.status)}</span></button></li>`).join("");
+}
+$("list").onclick=e=>{const b=e.target.closest("button[data-i]");if(!b)return;S.sel=Number(b.dataset.i);renderAll()};
+function renderEd(){
+  const it=cur(),dis=!it;
+  ["fMst","fSo","fTen","fKh","fAmt","fInfo","fStk","fBank","fChu"].forEach(id=>$(id).disabled=dis);
+  renderAccs();
+  $("fStk").value=it?it.stk:"";$("fBank").value=it?it.bin:"";$("fChu").value=it?it.chu:"";$("btnClear").hidden=!S.items.length;
+  $("fMst").value=it?it.mst:"";$("fSo").value=it?it.so:"";$("fTen").value=it?it.ten:"";$("fKh").value=it?it.kh:"";$("fAmt").value=it&&it.amt?money(it.amt):"";
+  $("fInfo").value=it?infoOf(it):"";cntUpd();
+}
+function syncAI(){}
+function renderAccs(){const it=cur(),a=it&&it.accs||[];$("accPick").hidden=a.length<2;if(a.length<2){$("accs").innerHTML="";return}
+  $("accs").innerHTML=a.map((x,i)=>`<button type="button" role="radio" data-k="${i}" aria-checked="${x.acc===it.stk}"><b>${esc(x.acc)} · ${esc(bankName(x.bin)||"chưa rõ ngân hàng")}</b><span>${isPersonal(x.chu)?"Cá nhân":"Công ty"} · ${esc(x.chu||"")}</span></button>`).join("")}
+$("accs").onclick=e=>{const b=e.target.closest("button[data-k]"),it=cur();if(!b||!it)return;const x=it.accs[Number(b.dataset.k)];it.info=null;it.stk=x.acc;it.bin=x.bin;if(x.chu)it.chu=x.chu;
+  const pref=LS.get("qrhd.prefAcc",[]).filter(v=>!it.accs.some(y=>y.acc===v));pref.unshift(x.acc);LS.set("qrhd.prefAcc",pref.slice(0,20));
+  check(it,"Đã đủ thông tin");renderAll()};
+function cntUpd(){const n=$("fInfo").value.length,c=$("cnt");c.textContent=n+" ký tự"+(n>25?" — dài hơn 25 ký tự, vài app ngân hàng có thể cắt bớt; dùng mẫu “Rút gọn” nếu cần":"");c.className="cnt"+(n>25?" w":"")}
+const bind=(id,key,fn)=>$(id).addEventListener("input",e=>{const it=cur();if(!it)return;it[key]=fn?fn(e.target.value):e.target.value;it.info=null;$("fInfo").value=infoOf(it);cntUpd();check(it,"Đã đủ thông tin");renderList();renderOut()});
+bind("fMst","mst",v=>v.replace(/[^\d-]/g,""));bind("fSo","so",v=>v.replace(/[^A-Za-z0-9_\/-]/g,""));bind("fTen","ten");bind("fKh","kh",v=>v.trim().toUpperCase());bind("fStk","stk",v=>v.replace(/\D/g,""));
+$("fChu").addEventListener("input",e=>{const it=cur();if(it){it.chu=e.target.value;it.info=null;$("fInfo").value=infoOf(it);cntUpd();renderOut()}});
+$("fBank").innerHTML='<option value="">— chọn ngân hàng —</option>'+BANKS.map(b=>`<option value="${b[0]}">${esc(b[1])}</option>`).join("");
+$("fBank").onchange=e=>{const it=cur();if(!it)return;it.bin=e.target.value;check(it,"Đã đủ thông tin");renderList();renderOut()};
+$("btnClear").onclick=()=>{S.items=[];S.sel=-1;renderAll()};
+$("fAmt").addEventListener("input",e=>{const it=cur();if(!it)return;it.amt=Number(digits(e.target.value))||0;const p=e.target.value.length-e.target.selectionStart;e.target.value=it.amt?money(it.amt):"";try{e.target.setSelectionRange(e.target.value.length-p,e.target.value.length-p)}catch(_){}check(it,"Đã đủ thông tin");renderList();renderOut()});
+$("fInfo").addEventListener("input",e=>{const it=cur();if(!it)return;it.info=e.target.value;cntUpd();renderOut()});
+$("fInfo").addEventListener("change",e=>{const it=cur();if(!it)return;it.info=cleanInfo(e.target.value);e.target.value=it.info;cntUpd();renderOut()});
+
+/* ---------- output card ---------- */
+const cv=$("cv"),ctx=cv.getContext("2d");
+function wrap(t,x,y,maxW,lh,maxL){const w=t.split(" ");let line="",n=0;for(let i=0;i<w.length;i++){const test=line?line+" "+w[i]:w[i];if(ctx.measureText(test).width>maxW&&line){ctx.fillText(line,x,y);y+=lh;line=w[i];if(++n>=maxL-1){ctx.fillText(w.slice(i).join(" "),x,y);return y+lh}}else line=test}if(line){ctx.fillText(line,x,y);y+=lh}return y}
+function drawCard(){
+  const W=760,H=1080,it=cur(),p=acct(it),A="#1d2bd8",INK="#14110f",MUT="#5d5f6b";
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=A;ctx.fillRect(0,0,W,150);
+  ctx.fillStyle="#fff";ctx.font="600 40px Spectral, Georgia, serif";ctx.fillText(it&&it.so?"Thanh toán hóa đơn số "+it.so:"Thanh toán hóa đơn",48,78);
+  ctx.font="500 22px Inter, sans-serif";ctx.fillStyle="rgba(255,255,255,.85)";ctx.fillText(p?bankName(p.bin)+(it&&it.kh?"  ·  Ký hiệu "+it.kh:""):"Chưa có số tài khoản",48,118);
+  const Q=460,qx=(W-Q)/2,qy=190;
+  if(p&&it){
+    const info=infoOf(it),pay=vietqr(p.bin,p.acc,it.amt,info);
+    const q=qrcode(0,"M");q.addData(pay);q.make();const n=q.getModuleCount(),cs=Math.floor(Q/n),off=(Q-cs*n)/2;
+    ctx.fillStyle=INK;for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))ctx.fillRect(qx+off+c*cs,qy+off+r*cs,cs,cs);
+  }else{ctx.strokeStyle="#dcdde3";ctx.lineWidth=2;ctx.setLineDash([10,8]);ctx.strokeRect(qx,qy,Q,Q);ctx.setLineDash([]);ctx.fillStyle=MUT;ctx.font="500 24px Inter, sans-serif";ctx.textAlign="center";ctx.fillText(!it?"Thả hóa đơn để tạo mã":"Nhập số tài khoản nhận",W/2,qy+Q/2);ctx.textAlign="left"}
+  let y=qy+Q+70;
+  ctx.textAlign="center";ctx.fillStyle=A;ctx.font="700 50px Inter, sans-serif";ctx.fillText(it&&it.amt?money(it.amt)+" đ":"— đ",W/2,y);ctx.textAlign="left";
+  y+=46;ctx.fillStyle="#e6e7ec";ctx.fillRect(48,y,W-96,2);y+=46;
+  const rows=[["Chủ tài khoản",p?p.name||"—":"—"],["Số tài khoản",p?p.acc:"—"],["Ngân hàng",p?bankName(p.bin):"—"],["Nội dung",it?infoOf(it)||"—":"—"]];
+  for(const [k,v] of rows){ctx.fillStyle=MUT;ctx.font="500 21px Inter, sans-serif";ctx.fillText(k,48,y);ctx.fillStyle=INK;ctx.font="600 24px Inter, sans-serif";y=wrap(String(v),250,y,W-298,32,2)+12}
+  ctx.fillStyle=MUT;ctx.font="400 18px Inter, sans-serif";ctx.textAlign="center";ctx.fillText("Quét bằng app ngân hàng bất kỳ (VietQR · NAPAS 247)",W/2,H-34);ctx.textAlign="left";
+  $("card").src=cv.toDataURL("image/png");
+}
+function msgText(){
+  const it=cur(),p=acct(it);if(!p||!it)return"";
+  return `Kính gửi ${it.ten||"Quý khách"},\n\nThông tin thanh toán hóa đơn số ${it.so||"…"}${it.kh?" (ký hiệu "+it.kh+")":""}:\n- Số tiền: ${money(it.amt)||"…"} đồng\n- Ngân hàng: ${bankName(p.bin)}\n- Số tài khoản: ${p.acc}\n- Chủ tài khoản: ${p.name}\n- Nội dung chuyển khoản: ${infoOf(it)}\n\nQuý khách có thể quét mã QR đính kèm để chuyển khoản đúng số tiền và nội dung.\nTrân trọng.`;
+}
+function renderOut(){drawCard();$("msg").value=msgText()}
+function renderAll(){renderList();renderEd();renderOut()}
+const note=t=>{$("actNote").textContent=t};
+$("btnCopyMsg").onclick=async()=>{try{await navigator.clipboard.writeText($("msg").value);note("Đã copy tin nhắn.")}catch(e){$("msg").select();note("Trình duyệt chặn copy — tin nhắn đã được bôi đen, chị nhấn Ctrl+C.")}};
+$("btnCopyImg").onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({"image/png":new Promise(r=>cv.toBlob(r,"image/png"))})]);note("Đã copy ảnh QR — dán thẳng vào Zalo hoặc email.")}catch(e){note("Trình duyệt chặn copy ảnh — chuột phải (hoặc nhấn giữ) vào ảnh để lưu/copy.")}};
+$("btnDl").onclick=async()=>{const it=cur();const name="QR_HD_"+(it&&it.so?it.so:"thanh-toan")+(it&&it.mst?"_"+it.mst:"")+".png";
+  if(!dlNS){try{const b=await new Promise(r=>cv.toBlob(r,"image/png"));const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);note("Đã tải "+name+" (nếu không thấy, chuột phải vào ảnh → Lưu ảnh).")}catch(e){note("Chuột phải (hoặc nhấn giữ) vào ảnh, chọn Lưu ảnh.")}return}
+  try{const b=await new Promise(r=>cv.toBlob(r,"image/png"));await dlNS.save({filename:name,data:b});note("Đã lưu "+name)}catch(e){note("Chưa lưu được — chuột phải (hoặc nhấn giữ) vào ảnh, chọn Lưu ảnh.")}};
+
+renderPf();
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(renderAll);
+renderAll();
+}
+</script>
+</body>
+</html>
