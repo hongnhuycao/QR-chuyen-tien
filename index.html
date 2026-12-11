@@ -48,8 +48,8 @@ header p{margin:8px 0 0;color:var(--mut);max-width:68ch}
 .drop.on{background:light-dark(#e6e8ff,#1d2050)}
 .drop b{display:block;font-size:19px;margin-bottom:4px}
 .drop .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
-.paste{margin-top:14px;min-height:56px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:10px 14px;color:var(--mut);font-size:15px;cursor:text;caret-color:transparent}
-.paste:focus{outline:3px solid var(--acc);outline-offset:2px;color:var(--ink)}
+.paste{margin-top:14px;min-height:56px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:grid;place-items:center;text-align:center;padding:10px 14px;color:var(--mut);font-size:15px;cursor:text;caret-color:transparent}
+.paste b{display:inline;font-size:inherit;margin:0}.paste:focus{outline:3px solid var(--acc);outline-offset:2px;color:var(--ink)}
 .panel{border:1px solid var(--line);border-radius:16px;padding:18px}
 .panel h2{font-size:22px;margin-bottom:12px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
@@ -92,7 +92,7 @@ textarea{min-height:170px;resize:vertical;line-height:1.5}
         <button type="button" id="pasteBtn">Dán</button>
         <button type="button" id="manual">Nhập tay</button>
       </div>
-      <div class="paste" id="pasteBox" contenteditable="true" role="textbox" aria-label="Ô dán ảnh hoặc chữ hóa đơn" spellcheck="false">Sao chép ảnh phiếu → bấm vào đây → chuột phải chọn <b style="display:inline;font-size:inherit;margin:0 4px">Dán</b> (điện thoại: nhấn giữ → Dán)</div>
+      <div class="paste" id="pasteBox" contenteditable="true" role="textbox" aria-label="Ô dán ảnh hoặc chữ hóa đơn" spellcheck="false"><span>Sao chép ảnh phiếu → bấm vào đây → chuột phải chọn <b>Dán</b> (điện thoại: nhấn giữ → Dán)</span></div>
       <input type="file" id="fileIn" multiple accept=".pdf,.xml,image/*,application/pdf,text/xml" hidden>
       <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
     </div>
