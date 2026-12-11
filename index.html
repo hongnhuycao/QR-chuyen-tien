@@ -276,7 +276,7 @@ function mergeOcr(v,e){
   const so=[e.so,v.so].filter(Boolean);o.so=so.sort((a,b)=>b.length-a.length)[0]||"";
   const diff=(a,b)=>{let d=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i])d++;return d};
   const ea=e.accs||[],va=v.accs||[];
-  if(va.length){o.accs=va.map(x=>{const m=ea.find(y=>y.acc===x.acc)||ea.find(y=>y.acc.length===x.acc.length&&diff(y.acc,x.acc)<=3);return{acc:m?m.acc:x.acc,bin:x.bin||(m&&m.bin)||"",chu:x.chu,ocr:!m?"one":m.acc===x.acc?"ok":"diff",alt:m&&m.acc!==x.acc?x.acc:""}});
+  if(va.length){o.accs=va.map(x=>{const m=ea.find(y=>y.acc===x.acc)||((e.digits||"").includes(x.acc)?{acc:x.acc,bin:""}:null)||ea.find(y=>y.acc.length===x.acc.length&&diff(y.acc,x.acc)<=3);return{acc:m?m.acc:x.acc,bin:x.bin||(m&&m.bin)||"",chu:x.chu,ocr:!m?"one":m.acc===x.acc?"ok":"diff",alt:m&&m.acc!==x.acc?x.acc:""}});
     for(const y of ea)if(!o.accs.some(x=>x.acc===y.acc))o.accs.push(Object.assign({},y,{ocr:"one"}))}
   else o.accs=ea.map(y=>Object.assign({},y,{ocr:"one"}));
   return o;
@@ -302,7 +302,7 @@ async function ocrRead(it){
     await loadTess();
     const cvs=await ocrPrep(it.src||it.img);
     const run=async(lang,label)=>{if(!tessW[lang]){const wk=await Tesseract.createWorker(lang,1,{logger:m=>{const c=tessCur[lang];if(c&&m.status==="recognizing text"){c.status=c.lbl+" "+Math.round(m.progress*100)+"%";renderList()}}});await wk.setParameters({tessedit_pageseg_mode:"4",preserve_interword_spaces:"1"});tessW[lang]=wk}
-      it.lbl=label;tessCur[lang]=it;const r=await tessW[lang].recognize(cvs);tessCur[lang]=null;return parseText((r.data.text||"").replace(/[|¦]/g," "))};
+      it.lbl=label;tessCur[lang]=it;const r=await tessW[lang].recognize(cvs);tessCur[lang]=null;const t=(r.data.text||"").replace(/[|¦]/g," ");const o=parseText(t);o.digits=t.replace(/[^\d\n]/g,"");return o};
     const oV=await run("vie","Đọc chữ (1/2)…"),oE=await run("eng","Đọc số (2/2)…");
     const o=mergeOcr(oV,oE);for(const k in o)if(o[k]&&!it[k])it[k]=o[k];if(o.accs&&o.accs.length)it.accs=o.accs;applyAccs(it);
     check(it,"Đã đọc từ ảnh — chị soát lại các ô");
