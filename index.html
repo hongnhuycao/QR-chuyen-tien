@@ -38,7 +38,7 @@ header p{margin:8px 0 0;color:var(--mut);max-width:68ch}
 </style>
 <header class="band">
   <h1>3T-QR · QR chuyển tiền</h1>
-  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 13:40</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
+  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 13:45</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
 </header>
 
 <style>
@@ -177,7 +177,7 @@ const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 const S={profiles:LS.get("qrhd.profiles",[]),active:LS.get("qrhd.active",0),tpl:LS.get("qrhd.tpl","{MST} thanh toan hoa don so {SO}"),items:[],sel:-1};
 const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
 let sampleNS=null,dlNS=null;
-use("sample").then(s=>{sampleNS=s;syncAI()});
+use("sample").then(s=>{sampleNS=s;syncAI();if(!s){const warm=()=>{getWorker("vie").catch(()=>{});getWorker("eng").catch(()=>{})};(window.requestIdleCallback||setTimeout)(warm,1500)}});
 use("downloads").then(d=>{dlNS=d});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>n?Number(n).toLocaleString("vi-VN"):"";
@@ -287,6 +287,7 @@ async function aiRead(it){
 let tessP=null;
 function loadTess(){return tessP||(tessP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";s.onload=ok;s.onerror=no;document.head.appendChild(s)}))}
 const tessW={},tessCur={};
+function getWorker(lang){return tessW[lang]||(tessW[lang]=(async()=>{await loadTess();const wk=await Tesseract.createWorker(lang,1,{logger:m=>{const c=tessCur[lang];if(c&&c.prog&&m.status==="recognizing text"){c.prog[lang]=m.progress;c.status="Đang quét ảnh… "+Math.round((c.prog.vie+c.prog.eng)*50)+"%";renderList()}}});await wk.setParameters({tessedit_pageseg_mode:"4",preserve_interword_spaces:"1"});return wk})().catch(e=>{delete tessW[lang];tessP=null;throw e}))}
 /* chữ lấy theo bản tiếng Việt, chữ số (tiền, STK, số phiếu, MST) lấy theo bản tiếng Anh vì đọc số chuẩn hơn */
 function mergeOcr(v,e){
   const o={ten:v.ten||e.ten||"",chu:v.chu||e.chu||"",kh:v.kh||e.kh||"",mst:e.mst||v.mst||"",amt:e.amt||v.amt||0};
@@ -322,9 +323,11 @@ async function ocrRead(it){
     if(!it.img&&it.pdf)it.img=await pdfImage(it.pdf);
     await loadTess();
     const cvs=await ocrPrep(it.src||it.img);
-    const run=async(lang,label)=>{if(!tessW[lang]){const wk=await Tesseract.createWorker(lang,1,{logger:m=>{const c=tessCur[lang];if(c&&m.status==="recognizing text"){c.status=c.lbl+" "+Math.round(m.progress*100)+"%";renderList()}}});await wk.setParameters({tessedit_pageseg_mode:"4",preserve_interword_spaces:"1"});tessW[lang]=wk}
-      it.lbl=label;tessCur[lang]=it;const r=await tessW[lang].recognize(cvs);tessCur[lang]=null;const t=(r.data.text||"").replace(/[|¦]/g," ");it.raw=(it.raw||"")+"── "+lang+" ──\n"+t+"\n";const o=parseText(t);o.digits=t.replace(/[^\d\n]/g,"");return o};
-    const oV=await run("vie","Đọc chữ (1/2)…"),oE=await run("eng","Đọc số (2/2)…");
+    it.prog={vie:0,eng:0};
+    const run=async(lang)=>{const wk=await getWorker(lang);
+      tessCur[lang]=it;const r=await wk.recognize(cvs);tessCur[lang]=null;const t=(r.data.text||"").replace(/[|¦]/g," ");it.raw=(it.raw||"")+"── "+lang+" ──\n"+t+"\n";const o=parseText(t);o.digits=t.replace(/[^\d\n]/g,"");return o};
+    it.status="Đang quét ảnh…";renderList();
+    const [oV,oE]=await Promise.all([run("vie"),run("eng")]);
     const o=mergeOcr(oV,oE);for(const k in o)if(o[k]&&!it[k])it[k]=o[k];if(o.accs&&o.accs.length)it.accs=o.accs;applyAccs(it);
     check(it,"Đã đọc từ ảnh — chị soát lại các ô");
   }catch(e){it.status="Không đọc được ảnh — nhập tay các ô còn thiếu";it.st="w"}
