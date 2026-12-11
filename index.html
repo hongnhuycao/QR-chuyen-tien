@@ -203,12 +203,12 @@ function parseText(raw){
   else{const s2=/(?:^|\n|\s)(?<!mau\s{0,3})so\s*(?:phieu\s*)?:\s*([a-z0-9][a-z0-9_\/-]{2,24})/.exec(N);if(s2){const i=s2.index+s2[0].length-s2[1].length;out.so=raw.slice(i,i+s2[1].length)}}
   const kh=raw.match(/[Kk][ýy]\s*hi[ệe]u[^:\n]{0,30}:\s*([0-9][A-Z0-9]{5,7})/);if(kh)out.kh=kh[1];
   const re=/tong\s*(?:cong\s*)?(?:so\s*)?tien\s*(?:thanh\s*toan|phai\s*thanh\s*toan)|total\s*(?:payment|amount\s*payable)/g;let best=0;
-  while((m=re.exec(N))){const w=N.slice(m.index+m[0].length,m.index+m[0].length+90);if(/^\s*bang\s*chu/.test(w))continue;const t=w.match(/^[^0-9]{0,60}?(\d[\d.,]*\d|\d)/);if(t){const v=parseAmt(t[1]);if(v>best)best=v}}
-  if(!best){const r2=/tong\s*cong(?!\s*tien\s*hang)/g;while((m=r2.exec(N))){const w=N.slice(m.index+m[0].length,m.index+m[0].length+90);const t=w.match(/^[^0-9]{0,60}?(\d[\d.,]*\d|\d)/);if(t){const v=parseAmt(t[1]);if(v>best)best=v}}}
+  while((m=re.exec(N))){const w=N.slice(m.index+m[0].length,m.index+m[0].length+90);if(/^\s*bang\s*chu/.test(w))continue;const t=w.match(/^[^0-9]{0,60}?(\d{1,3}(?:[.,]\d{3})+(?![\d])|\d{1,3}(?: \d{3})+(?![\d.,])|\d[\d.,]*\d|\d)/);if(t){const v=parseAmt(t[1]);if(v>best)best=v}}
+  if(!best){const r2=/tong\s*cong(?!\s*tien\s*hang)/g;while((m=r2.exec(N))){const w=N.slice(m.index+m[0].length,m.index+m[0].length+90);const t=w.match(/^[^0-9]{0,60}?(\d{1,3}(?:[.,]\d{3})+(?![\d])|\d{1,3}(?: \d{3})+(?![\d.,])|\d[\d.,]*\d|\d)/);if(t){const v=parseAmt(t[1]);if(v>best)best=v}}}
   if(best)out.amt=best;
   const lines=raw.split("\n");const BRE=/ten\s*don\s*vi(?!\s*ban)|ho\s*ten\s*nguoi\s*mua(?:\s*hang)?|ten\s*nguoi\s*mua|ben\s*mua(?:\s*hang)?|don\s*vi\s*mua(?:\s*hang)?|ten\s*khach\s*hang|khach\s*hang/;
   for(const ln of lines){const n=norm(ln);if(/vui\s*long|quy\s*khach|ban\s*hang\s*\(|\bseller\b/.test(n))continue;const mm=BRE.exec(n);if(mm){const v=ln.slice(mm.index+mm[0].length).replace(/^\s*(\([^)]*\))?\s*[:.]?\s*/,"").trim();if(v.length>2){out.ten=v.replace(/\s{2,}.*$/,"");break}}}
-  const sl=/so\s*tai\s*khoan|so\s*tk\b|\bstk\b|\btk\s*:|account\s*(?:no|number)|bank\s*account/g;const stks=[];
+  const sl=/so\s*tai\s*khoan|so\s*tk\b|\bstk\b|\btk\s*(?:ngan\s*hang|nh)?\s*:|account\s*(?:no|number)|bank\s*account/g;const stks=[];
   while((m=sl.exec(N))){const rest=N.slice(m.index+m[0].length,m.index+m[0].length+200);const t=rest.match(/^[^0-9\n]{0,45}?(\d[\d .-]{4,24}\d)/);if(!t)continue;const acc=t[1].replace(/\D/g,"");if(acc.length<6||acc.length>19)continue;let w=rest.slice(t.index+t[0].length);const cut=w.search(/so\s*tai\s*khoan|so\s*tk\b|ma\s*so\s*thue|dien\s*thoai|\bmst\b/);if(cut>=0)w=w.slice(0,cut);
     const wStart=m.index+m[0].length+t.index+t[0].length;let chu="";const th=/(ten\s*thu\s*huong|chu\s*tai\s*khoan|chu\s*tk|account\s*name)[^:\n]{0,20}:\s*/.exec(w);if(th){const a=wStart+th.index+th[0].length;chu=raw.slice(a,a+120).split("\n")[0].replace(/\s{2,}.*$/,"").trim()}
     if(!stks.some(x=>x.acc===acc))stks.push({pos:m.index,acc,bin:bankFrom(w.slice(0,160))||bankFrom(N.slice(Math.max(0,m.index-80),m.index)),chu})}
@@ -263,13 +263,42 @@ async function aiRead(it){
 }
 let tessP=null;
 function loadTess(){return tessP||(tessP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";s.onload=ok;s.onerror=no;document.head.appendChild(s)}))}
+const tessW={},tessCur={};
+/* chữ lấy theo bản tiếng Việt, chữ số (tiền, STK, số phiếu, MST) lấy theo bản tiếng Anh vì đọc số chuẩn hơn */
+function mergeOcr(v,e){
+  const o={ten:v.ten||e.ten||"",chu:v.chu||e.chu||"",kh:v.kh||e.kh||"",mst:e.mst||v.mst||"",amt:e.amt||v.amt||0};
+  const so=[e.so,v.so].filter(Boolean);o.so=so.sort((a,b)=>b.length-a.length)[0]||"";
+  const diff=(a,b)=>{let d=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i])d++;return d};
+  const ea=e.accs||[],va=v.accs||[];
+  if(va.length){o.accs=va.map(x=>{const m=ea.find(y=>y.acc===x.acc)||ea.find(y=>y.acc.length===x.acc.length&&diff(y.acc,x.acc)<=3);return{acc:m?m.acc:x.acc,bin:x.bin||(m&&m.bin)||"",chu:x.chu}});
+    for(const y of ea)if(!o.accs.some(x=>x.acc===y.acc))o.accs.push(y)}
+  else o.accs=ea;
+  return o;
+}
+/* phóng to ~3300px, xóa đường kẻ bảng: OCR đọc số trong bảng chính xác hơn nhiều */
+async function ocrPrep(blob){
+  const bmp=await createImageBitmap(blob),s=Math.min(4,Math.max(1,3300/bmp.width)),w=Math.round(bmp.width*s),hh=Math.round(bmp.height*s);
+  const c=document.createElement("canvas");c.width=w;c.height=hh;const x=c.getContext("2d",{willReadFrequently:true});x.imageSmoothingQuality="high";x.fillStyle="#fff";x.fillRect(0,0,w,hh);x.drawImage(bmp,0,0,w,hh);
+  const id=x.getImageData(0,0,w,hh),p=id.data,n=w*hh,g=new Uint8Array(n),b=new Uint8Array(n),hist=new Array(256).fill(0);
+  for(let i=0;i<n;i++){const v=(p[i*4]*299+p[i*4+1]*587+p[i*4+2]*114)/1000|0;g[i]=v;hist[v]++}
+  let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sb=0,wb=0,best=0,th=170;for(let t=0;t<256;t++){wb+=hist[t];if(!wb)continue;const wf=n-wb;if(!wf)break;sb+=t*hist[t];const mb=sb/wb,mf=(sum-sb)/wf,v=wb*wf*(mb-mf)**2;if(v>best){best=v;th=t}}
+  for(let i=0;i<n;i++)b[i]=g[i]<th?1:0;
+  const L=Math.round(w*0.12),LV=Math.round(hh*0.06);
+  for(let y=0;y<hh;y++){let s0=-1;for(let xx=0;xx<=w;xx++){const d=xx<w&&b[y*w+xx];if(d&&s0<0)s0=xx;if(!d&&s0>=0){if(xx-s0>=L)for(let k=s0;k<xx;k++)g[y*w+k]=255;s0=-1}}}
+  for(let xx=0;xx<w;xx++){let s0=-1;for(let y=0;y<=hh;y++){const d=y<hh&&b[y*w+xx];if(d&&s0<0)s0=y;if(!d&&s0>=0){if(y-s0>=LV)for(let k=s0;k<y;k++)g[k*w+xx]=255;s0=-1}}}
+  for(let i=0;i<n;i++){p[i*4]=p[i*4+1]=p[i*4+2]=g[i];p[i*4+3]=255}
+  x.putImageData(id,0,0);return c;
+}
 async function ocrRead(it){
   it.status="Đang nhận dạng chữ trên ảnh (lần đầu hơi lâu)…";it.st="";renderList();
   try{
     if(!it.img&&it.pdf)it.img=await pdfImage(it.pdf);
     await loadTess();
-    const r=await Tesseract.recognize(it.img,"vie",{logger:m=>{if(m.status==="recognizing text"){it.status="Đang nhận dạng chữ… "+Math.round(m.progress*100)+"%";renderList()}}});
-    const o=parseText(r.data.text||"");for(const k in o)if(o[k]&&!it[k])it[k]=o[k];if(o.accs&&o.accs.length)it.accs=o.accs;applyAccs(it);
+    const cvs=await ocrPrep(it.src||it.img);
+    const run=async(lang,label)=>{if(!tessW[lang]){const wk=await Tesseract.createWorker(lang,1,{logger:m=>{const c=tessCur[lang];if(c&&m.status==="recognizing text"){c.status=c.lbl+" "+Math.round(m.progress*100)+"%";renderList()}}});await wk.setParameters({tessedit_pageseg_mode:"4",preserve_interword_spaces:"1"});tessW[lang]=wk}
+      it.lbl=label;tessCur[lang]=it;const r=await tessW[lang].recognize(cvs);tessCur[lang]=null;return parseText((r.data.text||"").replace(/[|¦]/g," "))};
+    const oV=await run("vie","Đọc chữ (1/2)…"),oE=await run("eng","Đọc số (2/2)…");
+    const o=mergeOcr(oV,oE);for(const k in o)if(o[k]&&!it[k])it[k]=o[k];if(o.accs&&o.accs.length)it.accs=o.accs;applyAccs(it);
     check(it,"Đã đọc từ ảnh — chị soát lại các ô");
   }catch(e){it.status="Không đọc được ảnh — nhập tay các ô còn thiếu";it.st="w"}
 }
@@ -289,7 +318,7 @@ async function handleFiles(files){
         it.pdf=await pdfLoad(new Uint8Array(await f.arrayBuffer()));const t=await pdfText(it.pdf);
         if(t.replace(/\s/g,"").length>60){Object.assign(it,parseText(t));applyAccs(it);check(it);if(it.st==="w"&&sampleNS)await aiRead(it)}
         else await aiRead(it);
-      }else if(f.type.startsWith("image/")){it.img=await imgBlob(f);await aiRead(it)}
+      }else if(f.type.startsWith("image/")){it.src=f;it.img=await imgBlob(f);await aiRead(it)}
       else{it.status="Không nhận dạng được loại file";it.st="w"}
     }catch(e){it.status="Không mở được file — nhập tay";it.st="w"}
     renderAll();
