@@ -276,7 +276,7 @@ function mergeOcr(v,e){
   const so=[e.so,v.so].filter(Boolean);o.so=so.sort((a,b)=>b.length-a.length)[0]||"";
   const diff=(a,b)=>{let d=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i])d++;return d};
   const ea=e.accs||[],va=v.accs||[];
-  if(va.length){o.accs=va.map(x=>{const m=ea.find(y=>y.acc===x.acc)||((e.digits||"").includes(x.acc)?{acc:x.acc,bin:""}:null)||ea.find(y=>y.acc.length===x.acc.length&&diff(y.acc,x.acc)<=3);return{acc:m?m.acc:x.acc,bin:x.bin||(m&&m.bin)||"",chu:x.chu,ocr:!m?"one":m.acc===x.acc?"ok":"diff",alt:m&&m.acc!==x.acc?x.acc:""}});
+  if(va.length){o.accs=va.map(x=>{const m=ea.find(y=>y.acc===x.acc)||ea.find(y=>y.acc.length===x.acc.length&&diff(y.acc,x.acc)<=3)||((e.digits||"").includes(x.acc)?{acc:x.acc,bin:""}:null);return{acc:m?m.acc:x.acc,bin:x.bin||(m&&m.bin)||"",chu:x.chu,ocr:!m?"one":m.acc===x.acc?"ok":"diff",alt:m&&m.acc!==x.acc?x.acc:""}});
     for(const y of ea)if(!o.accs.some(x=>x.acc===y.acc))o.accs.push(Object.assign({},y,{ocr:"one"}))}
   else o.accs=ea.map(y=>Object.assign({},y,{ocr:"one"}));
   return o;
@@ -321,7 +321,7 @@ let uid=0;
 async function handleFiles(files){
   for(const f of files){
     const it={id:++uid,file:f.name,mst:"",ten:"",so:"",kh:"",amt:0,stk:"",bin:"",chu:"",info:null,status:"Đang đọc…",st:""};
-    S.items.push(it);if(S.sel<0||S.items.length===1)S.sel=S.items.length-1;renderAll();
+    S.items.push(it);S.sel=S.items.length-1;renderAll();
     try{
       const ext=(f.name.split(".").pop()||"").toLowerCase();
       if(ext==="xml"||f.type.includes("xml")){Object.assign(it,parseXml(await f.text()));applyAccs(it);check(it)}
