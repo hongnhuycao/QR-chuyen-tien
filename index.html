@@ -38,7 +38,7 @@ header p{margin:8px 0 0;color:var(--mut);max-width:68ch}
 </style>
 <header class="band">
   <h1>3T-QR · QR chuyển tiền</h1>
-  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 14:30</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
+  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 14:40</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
 </header>
 
 <style>
@@ -122,6 +122,7 @@ textarea{min-height:170px;resize:vertical;line-height:1.5}
         <div><label for="fKh">Ký hiệu</label><input id="fKh" autocomplete="off"></div>
         <div><label for="fAmt">Tổng tiền thanh toán (đ)</label><input id="fAmt" inputmode="numeric" autocomplete="off"></div>
         <div class="full" id="accPick" hidden><label>Hóa đơn có nhiều tài khoản — chọn tài khoản nhận</label><div class="accs" id="accs" role="radiogroup"></div></div>
+        <div class="full" id="savedBox" hidden><label for="fSaved">Chọn nhanh tài khoản đã dùng</label><select id="fSaved"></select></div>
         <div><label for="fStk">Số tài khoản nhận</label><input id="fStk" inputmode="numeric" autocomplete="off"></div>
         <div><label for="fBank">Ngân hàng</label><select id="fBank"></select></div>
         <div class="full"><label for="fChu">Chủ tài khoản (người bán)</label><input id="fChu" autocomplete="off"></div>
@@ -370,7 +371,7 @@ function fixKnown(x){const K=known(),dd=(a,b)=>{let d=0;for(let i=0;i<a.length;i
   if(!k){k=K.find(k=>k.acc.length===x.acc.length&&dd(k.acc,x.acc)<=2&&(!x.bin||k.bin===x.bin));if(k){x.fixedFrom=x.acc;x.acc=k.acc}}
   if(k){if(!x.bin)x.bin=k.bin;if(!x.chu)x.chu=k.name}}
 function applyAccs(it){const a=it.accs||[];if(!a.length)return;a.forEach(fixKnown);const pref=LS.get("qrhd.prefAcc",[]);const pick=a.find(x=>pref.includes(x.acc))||a.find(x=>x.ocr==="ok")||a.find(x=>x.ocr!=="one")||a[0];it.stk=pick.acc;it.bin=pick.bin;if(pick.chu)it.chu=pick.chu}
-function check(it,okMsg){const miss=[!(it.mst||it.ten)&&"MST/tên người mua",!it.so&&"số HĐ",!it.amt&&"số tiền",!acct(it)&&"STK/ngân hàng"].filter(Boolean);if(miss.length){it.status="Thiếu "+miss.join(", ")+" — kiểm tra lại";it.st="w"}else{it.status=okMsg||"Đã đọc đủ thông tin";it.st="k"}}
+function check(it,okMsg){const miss=[!it.manual&&!(it.mst||it.ten)&&"MST/tên người mua",!it.manual&&!it.so&&"số HĐ",!it.amt&&"số tiền",!acct(it)&&"STK/ngân hàng"].filter(Boolean);if(miss.length){it.status="Thiếu "+miss.join(", ")+" — kiểm tra lại";it.st="w"}else{it.status=okMsg||"Đã đọc đủ thông tin";it.st="k"}}
 
 /* ---------- files ---------- */
 let uid=0;
@@ -397,7 +398,7 @@ async function handleFiles(files){
 const drop=$("drop");
 $("pick").onclick=e=>{e.stopPropagation();$("fileIn").click()};
 $("cam").onclick=e=>{e.stopPropagation();$("camIn").click()};
-$("manual").onclick=e=>{e.stopPropagation();S.items.push({id:++uid,file:"Nhập tay",mst:"",ten:"",so:"",kh:"",amt:0,stk:"",bin:"",chu:"",info:null,status:"Nhập thông tin bên dưới",st:""});S.sel=S.items.length-1;renderAll();$("fMst").focus()};
+$("manual").onclick=e=>{e.stopPropagation();S.items.push({id:++uid,file:"Nhập tay",mst:"",ten:"",so:"",kh:"",amt:0,stk:"",bin:"",chu:"",info:null,status:"Nhập tay",st:"",manual:true});S.sel=S.items.length-1;renderAll();$("fStk").focus()};
 drop.onclick=()=>$("fileIn").click();
 drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("fileIn").click()}};
 ["fileIn","camIn"].forEach(id=>$(id).onchange=e=>{handleFiles([...e.target.files]);e.target.value=""});
@@ -445,7 +446,9 @@ $("pfDel").onclick=()=>{if(!S.profiles[S.active])return;S.profiles.splice(S.acti
 const cur=()=>S.items[S.sel]||null;
 const isPersonal=name=>{const n=norm(String(name||""));return n.trim().length>3&&!/cong\s*ty|\bcty\b|tnhh|co\s*phan|\bctcp\b|chi\s*nhanh|doanh\s*nghiep|\bdntn\b|ho\s*kinh\s*doanh|hop\s*tac\s*xa|van\s*phong|truong\s*(thpt|thcs|dai\s*hoc|tieu\s*hoc|mam\s*non|cao\s*dang|trung\s*hoc)|benh\s*vien|\bubnd\b/.test(n)};
 const today8=()=>{const d=new Date();return String(d.getDate()).padStart(2,"0")+String(d.getMonth()+1).padStart(2,"0")+d.getFullYear()};
-const infoOf=it=>it.info!=null?it.info:(acct(it)&&isPersonal(acct(it).name))?"CT":cleanInfo(S.tpl.replace(/\{MST\}/g,it.mst||it.ten||"").replace(/\{SO\}/g,it.so||"").replace(/\{KH\}/g,it.kh||""));
+const infoOf=it=>{if(it.info!=null)return it.info;if(acct(it)&&isPersonal(acct(it).name))return"CT";
+  const who=it.mst||it.ten||"";if(!who&&!it.so)return"";
+  let s=cleanInfo(S.tpl.replace(/\{MST\}/g,who).replace(/\{SO\}/g,it.so||"").replace(/\{KH\}/g,it.kh||""));if(!it.so)s=s.replace(/\s*hoa don so\s*$/i,"");return s};
 function renderList(){
   $("listEmpty").hidden=S.items.length>0;
   $("list").innerHTML=S.items.map((it,i)=>`<li><input type="checkbox" data-c="${it.id}" aria-label="Chọn để gộp thanh toán" title="Chọn để gộp nhiều hóa đơn vào 1 mã QR" ${S.pick.has(it.id)?"checked":""}><button type="button" data-i="${i}" aria-current="${i===S.sel}"><span class="t">${esc(it.so?"HĐ "+it.so:it.file)}${it.ten?" · "+esc(it.ten):""}</span><span class="a">${it.amt?esc(money(it.amt))+" đ":""}</span><span class="s ${it.st}">${esc((it.mst?"MST "+it.mst+" · ":"")+it.status)}</span></button></li>`).join("");
@@ -455,7 +458,7 @@ $("list").onclick=e=>{if(e.target.closest("input"))return;const b=e.target.close
 function renderEd(){
   const it=cur(),dis=!it;
   ["fMst","fSo","fTen","fKh","fAmt","fInfo","fStk","fBank","fChu"].forEach(id=>$(id).disabled=dis);
-  renderAccs();
+  renderAccs();renderSaved();
   $("fStk").value=it?it.stk:"";$("fBank").value=it?it.bin:"";$("fChu").value=it?it.chu:"";$("btnClear").hidden=!S.items.length;
   $("fMst").value=it?it.mst:"";$("fSo").value=it?it.so:"";$("fTen").value=it?it.ten:"";$("fKh").value=it?it.kh:"";$("fAmt").value=it&&it.amt?money(it.amt):"";
   $("fInfo").value=it?infoOf(it):"";cntUpd();
@@ -480,6 +483,12 @@ function verify(it){
 function renderChk(){const it=cur(),L=it?verify(it):[];$("rawBox").hidden=!(it&&it.raw);$("rawTxt").textContent=it&&it.raw||"";$("accChk").hidden=!L.length;$("chkList").innerHTML=L.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join("");
   const k=it&&known().find(x=>x.acc===it.stk&&x.bin===it.bin&&cleanInfo(x.name).toUpperCase()===cleanInfo(it.chu).toUpperCase());$("btnOk").hidden=!!k||!(it&&it.stk&&it.bin)}
 $("btnOk").onclick=()=>{const it=cur();if(!it||!it.stk||!it.bin)return;const K=known().filter(x=>x.acc!==it.stk);K.unshift({acc:it.stk,bin:it.bin,name:it.chu||""});LS.set("qrhd.known",K.slice(0,100));renderChk();renderList()};
+function savedAccs(){const out=[],seen=new Set();for(const x of [...known().map(k=>({acc:k.acc,bin:k.bin,name:k.name,ok:1})),...LS.get("qrhd.recent",[]),...S.profiles.map(p=>({acc:p.acc,bin:p.bin,name:p.name}))]){const key=x.acc+"|"+x.bin;if(!x.acc||seen.has(key))continue;seen.add(key);out.push(x)}return out}
+function renderSaved(){const L=savedAccs(),it=cur();$("savedBox").hidden=!L.length||!it;if(!L.length)return;
+  $("fSaved").innerHTML='<option value="">— chọn —</option>'+L.map((x,i)=>`<option value="${i}" ${it&&x.acc===it.stk&&x.bin===it.bin?"selected":""}>${esc(x.acc+" · "+bankName(x.bin)+" · "+(x.name||""))}${x.ok?" ✓":""}</option>`).join("")}
+$("fSaved").onchange=e=>{const it=cur(),x=savedAccs()[Number(e.target.value)];if(!it||!x)return;it.stk=x.acc;it.bin=x.bin;it.chu=x.name||"";it.info=null;check(it,"Đã đủ thông tin");renderAll()};
+function remember(){const it=target();if(!it||!it.stk||!it.bin)return;const R=LS.get("qrhd.recent",[]).filter(x=>!(x.acc===it.stk&&x.bin===it.bin));R.unshift({acc:it.stk,bin:it.bin,name:it.chu||""});LS.set("qrhd.recent",R.slice(0,30))}
+["btnDl","btnCopyImg","btnCopyMsg"].forEach(id=>$(id).addEventListener("click",()=>{remember();renderSaved()}));
 function renderAccs(){const it=cur(),a=it&&it.accs||[];$("accPick").hidden=a.length<2;if(a.length<2){$("accs").innerHTML="";return}
   $("accs").innerHTML=a.map((x,i)=>`<button type="button" role="radio" data-k="${i}" aria-checked="${x.acc===it.stk}"><b>${esc(x.acc)} · ${esc(bankName(x.bin)||"chưa rõ ngân hàng")}</b><span>${isPersonal(x.chu)?"Cá nhân":"Công ty"} · ${esc(x.chu||"")}</span></button>`).join("")}
 $("accs").onclick=e=>{const b=e.target.closest("button[data-k]"),it=cur();if(!b||!it)return;const x=it.accs[Number(b.dataset.k)];it.info=null;it.stk=x.acc;it.bin=x.bin;if(x.chu)it.chu=x.chu;
