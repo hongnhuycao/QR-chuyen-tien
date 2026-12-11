@@ -38,7 +38,7 @@ header p{margin:8px 0 0;color:var(--mut);max-width:68ch}
 </style>
 <header class="band">
   <h1>3T-QR · QR chuyển tiền</h1>
-  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 14:20</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
+  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 14:30</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
 </header>
 
 <style>
@@ -56,6 +56,10 @@ header p{margin:8px 0 0;color:var(--mut);max-width:68ch}
 .full{grid-column:1/-1}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.list li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
+.list li input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--acc);cursor:pointer}
+.mbar{margin-top:12px;border-radius:12px;padding:12px 14px;background:light-dark(#e6e8ff,#1d2050);display:grid;gap:6px;font-size:15px}
+.mbar b{font-size:18px;font-variant-numeric:tabular-nums}.mbar .w{color:var(--warn);font-size:14px}
 .list li button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:left;padding:10px 12px;height:auto;background:var(--bg)}
 .list li button[aria-current=true]{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
 .list .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -105,6 +109,7 @@ textarea{min-height:170px;resize:vertical;line-height:1.5}
     <section class="panel o3" aria-labelledby="hList">
       <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 id="hList" style="margin:0">Hóa đơn đã thả</h2><button type="button" id="btnClear" hidden>Xóa hết</button></div>
       <ul class="list" id="list"></ul>
+      <div class="mbar" id="mbar" hidden></div>
       <div class="empty" id="listEmpty">Chưa có hóa đơn nào. Thả file ở trên, hoặc bấm “Nhập tay”.</div>
     </section>
 
@@ -174,10 +179,10 @@ const bankName=b=>(BANKS.find(x=>x[0]===b)||[,""])[1];
 const ALIAS=[["970403",/sacombank|sai\s*gon\s*thuong\s*tin/],["970400",/saigonbank|sai\s*gon\s*cong\s*thuong/],["970443",/\bshb\b|sai\s*gon\s*-?\s*ha\s*noi/],["970429",/\bscb\b/],["970436",/vietcombank|\bvcb\b|ngoai\s*thuong/],["970418",/\bbidv\b|dau\s*tu\s*(va|&)\s*phat\s*trien/],["970415",/vietinbank|\bctg\b|cong\s*thuong/],["970405",/agribank|nong\s*nghiep/],["970407",/techcombank|\btcb\b|ky\s*thuong/],["970422",/mb\s*bank|\bmb\b|quan\s*doi/],["970416",/\bac[b8]\b|(?:ngan\s*hang|\bnh)\s*(tmcp\s*)?a\s*chau/],["970432",/vpbank|thinh\s*vuong(?!\s*va)/],["970423",/tpbank|tien\s*phong/],["970437",/hdbank|phat\s*trien\s*(tp|thanh\s*pho)/],["970441",/\bvib\b|(?:ngan\s*hang|\bnh)\s*(tmcp\s*)?quoc\s*te/],["970431",/eximbank|xuat\s*nhap\s*khau/],["970426",/\bmsb\b|hang\s*hai/],["970448",/\bocb\b|(?:ngan\s*hang|\bnh)\s*(tmcp\s*)?phuong\s*dong/],["970440",/seabank|dong\s*nam\s*a/],["970449",/lpbank|lienviet|loc\s*phat|buu\s*dien\s*lien\s*viet/],["970428",/nam\s*a\s*bank|namabank|(?:ngan\s*hang|\bnh)\s*(tmcp\s*)?nam\s*a\b/],["970425",/abbank|(?:ngan\s*hang|\bnh)\s*(tmcp\s*)?an\s*binh/],["970409",/bac\s*a\s*bank|(?:ngan\s*hang|\bnh)\s*(tmcp\s*)?bac\s*a\b/],["970454",/bvbank|ban\s*viet/],["970452",/kienlong|kien\s*long/],["970412",/pvcombank|(?:ngan\s*hang|\bnh)\s*(tmcp\s*)?dai\s*chung/],["970419",/\bncb\b|quoc\s*dan/],["970427",/vietabank|viet\s*a\s*bank|(?:ngan\s*hang|\bnh)\s*(tmcp\s*)?viet\s*a\b/],["970430",/pgbank|xang\s*dau|thinh\s*vuong\s*va\s*phat\s*trien/],["970433",/vietbank|viet\s*nam\s*thuong\s*tin/],["970406",/dong\s*a\s*bank|dongabank|(?:ngan\s*hang|\bnh)\s*(tmcp\s*)?dong\s*a\b/],["970438",/baoviet\s*bank|bao\s*viet\s*bank|(?:ngan\s*hang|\bnh)\s*(tmcp\s*)?bao\s*viet/],["970408",/gpbank|dau\s*khi\s*toan\s*cau/],["970424",/shinhan/],["970457",/woori/],["970458",/\buob\b/],["970439",/public\s*bank/],["970442",/hong\s*leong/],["422589",/cimb/],["970414",/oceanbank|(?:ngan\s*hang|\bnh)\s*(tmcp\s*)?dai\s*duong|\bmbv\b/],["970444",/cbbank|(?:ngan\s*hang|\bnh)\s*(tmcp\s*)?xay\s*dung/],["970421",/\bvrb\b|(?:ngan\s*hang|\bnh)\s*(lien\s*doanh\s*)?viet\s*-?\s*nga/],["970434",/indovina/]];
 function bankFrom(s){const n=norm(String(s||""));let best=null,bi=1e9;for(const [bin,re] of ALIAS){const m=n.match(re);if(m&&m.index<bi){bi=m.index;best=bin}}return best||""}
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const S={profiles:LS.get("qrhd.profiles",[]),active:LS.get("qrhd.active",0),tpl:LS.get("qrhd.tpl","{MST} thanh toan hoa don so {SO}"),items:[],sel:-1};
+const S={pick:new Set(),profiles:LS.get("qrhd.profiles",[]),active:LS.get("qrhd.active",0),tpl:LS.get("qrhd.tpl","{MST} thanh toan hoa don so {SO}"),items:[],sel:-1};
 const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
 let sampleNS=null,dlNS=null;
-use("sample").then(s=>{sampleNS=s;syncAI();if(!s){const warm=()=>{getWorker("vie").catch(()=>{});getWorker("eng").catch(()=>{})};(window.requestIdleCallback||setTimeout)(warm,1500)}});
+use("sample").then(s=>{sampleNS=s;syncAI();if(!s){const warm=()=>{getWorker("vie").catch(()=>{});getWorker("eng").catch(()=>{})};setTimeout(warm,1500)}});
 use("downloads").then(d=>{dlNS=d});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>n?Number(n).toLocaleString("vi-VN"):"";
@@ -443,9 +448,10 @@ const today8=()=>{const d=new Date();return String(d.getDate()).padStart(2,"0")+
 const infoOf=it=>it.info!=null?it.info:(acct(it)&&isPersonal(acct(it).name))?"CT":cleanInfo(S.tpl.replace(/\{MST\}/g,it.mst||it.ten||"").replace(/\{SO\}/g,it.so||"").replace(/\{KH\}/g,it.kh||""));
 function renderList(){
   $("listEmpty").hidden=S.items.length>0;
-  $("list").innerHTML=S.items.map((it,i)=>`<li><button type="button" data-i="${i}" aria-current="${i===S.sel}"><span class="t">${esc(it.so?"HĐ "+it.so:it.file)}${it.ten?" · "+esc(it.ten):""}</span><span class="a">${it.amt?esc(money(it.amt))+" đ":""}</span><span class="s ${it.st}">${esc((it.mst?"MST "+it.mst+" · ":"")+it.status)}</span></button></li>`).join("");
+  $("list").innerHTML=S.items.map((it,i)=>`<li><input type="checkbox" data-c="${it.id}" aria-label="Chọn để gộp thanh toán" title="Chọn để gộp nhiều hóa đơn vào 1 mã QR" ${S.pick.has(it.id)?"checked":""}><button type="button" data-i="${i}" aria-current="${i===S.sel}"><span class="t">${esc(it.so?"HĐ "+it.so:it.file)}${it.ten?" · "+esc(it.ten):""}</span><span class="a">${it.amt?esc(money(it.amt))+" đ":""}</span><span class="s ${it.st}">${esc((it.mst?"MST "+it.mst+" · ":"")+it.status)}</span></button></li>`).join("");
 }
-$("list").onclick=e=>{const b=e.target.closest("button[data-i]");if(!b)return;S.sel=Number(b.dataset.i);renderAll()};
+$("list").addEventListener("change",e=>{const c=e.target.closest("input[data-c]");if(!c)return;const id=Number(c.dataset.c);c.checked?S.pick.add(id):S.pick.delete(id);renderOut()});
+$("list").onclick=e=>{if(e.target.closest("input"))return;const b=e.target.closest("button[data-i]");if(!b)return;S.sel=Number(b.dataset.i);renderAll()};
 function renderEd(){
   const it=cur(),dis=!it;
   ["fMst","fSo","fTen","fKh","fAmt","fInfo","fStk","fBank","fChu"].forEach(id=>$(id).disabled=dis);
@@ -485,7 +491,7 @@ bind("fMst","mst",v=>v.replace(/[^\d-]/g,""));bind("fSo","so",v=>v.replace(/[^A-
 $("fChu").addEventListener("input",e=>{const it=cur();if(it){it.chu=e.target.value;it.info=null;$("fInfo").value=infoOf(it);cntUpd();renderOut()}});
 $("fBank").innerHTML='<option value="">— chọn ngân hàng —</option>'+BANKS.map(b=>`<option value="${b[0]}">${esc(b[1])}</option>`).join("");
 $("fBank").onchange=e=>{const it=cur();if(!it)return;it.bin=e.target.value;check(it,"Đã đủ thông tin");renderList();renderOut()};
-$("btnClear").onclick=()=>{S.items=[];S.sel=-1;renderAll()};
+$("btnClear").onclick=()=>{S.items=[];S.sel=-1;S.pick.clear();renderAll()};
 $("fAmt").addEventListener("input",e=>{const it=cur();if(!it)return;it.amt=Number(digits(e.target.value))||0;const p=e.target.value.length-e.target.selectionStart;e.target.value=it.amt?money(it.amt):"";try{e.target.setSelectionRange(e.target.value.length-p,e.target.value.length-p)}catch(_){}check(it,"Đã đủ thông tin");renderList();renderOut()});
 $("fInfo").addEventListener("input",e=>{const it=cur();if(!it)return;it.info=e.target.value;cntUpd();renderOut()});
 $("fInfo").addEventListener("change",e=>{const it=cur();if(!it)return;it.info=cleanInfo(e.target.value);e.target.value=it.info;cntUpd();renderOut()});
@@ -493,11 +499,21 @@ $("fInfo").addEventListener("change",e=>{const it=cur();if(!it)return;it.info=cl
 /* ---------- output card ---------- */
 const cv=$("cv"),ctx=cv.getContext("2d");
 function wrap(t,x,y,maxW,lh,maxL){const w=t.split(" ");let line="",n=0;for(let i=0;i<w.length;i++){const test=line?line+" "+w[i]:w[i];if(ctx.measureText(test).width>maxW&&line){ctx.fillText(line,x,y);y+=lh;line=w[i];if(++n>=maxL-1){ctx.fillText(w.slice(i).join(" "),x,y);return y+lh}}else line=test}if(line){ctx.fillText(line,x,y);y+=lh}return y}
+function combo(){const L=S.items.filter(x=>S.pick.has(x.id));if(L.length<2)return null;const b=L[0];
+  return {list:L,mst:b.mst,ten:b.ten,so:L.map(x=>x.so).filter(Boolean).join(" "),kh:"",amt:L.reduce((s,x)=>s+(Number(x.amt)||0),0),stk:b.stk,bin:b.bin,chu:b.chu,accs:b.accs,info:null}}
+const target=()=>combo()||cur();
+function renderMerge(){const c=combo(),m=$("mbar");const n=S.items.filter(x=>S.pick.has(x.id)).length;m.hidden=!n;if(!n)return;
+  if(!c){m.innerHTML=`<span>Đã chọn 1 hóa đơn — chọn thêm hóa đơn để gộp vào 1 mã QR.</span>`;return}
+  const W=[];if(new Set(c.list.map(x=>x.mst||x.ten)).size>1)W.push("Các hóa đơn khác người mua (MST/tên) — kiểm tra lại trước khi gộp.");
+  if(new Set(c.list.map(x=>x.stk+"|"+x.bin)).size>1)W.push("Các hóa đơn khác tài khoản nhận — mã QR dùng tài khoản của hóa đơn đầu tiên ("+c.stk+").");
+  if(c.list.some(x=>!x.amt))W.push("Có hóa đơn chưa có số tiền.");
+  m.innerHTML=`<span>Gộp ${c.list.length} hóa đơn: ${esc(c.list.map(x=>(x.so||"?")+" ("+money(x.amt||0)+")").join(" + "))}</span><b>Tổng ${esc(money(c.amt))} đ</b>`+W.map(t=>`<span class="w">! ${esc(t)}</span>`).join("")+`<span><button type="button" id="mOff">Bỏ gộp</button></span>`;
+  $("mOff").onclick=()=>{S.pick.clear();renderList();renderOut()}}
 function drawCard(){
-  const W=760,H=1080,it=cur(),p=acct(it),A="#1d2bd8",INK="#14110f",MUT="#5d5f6b";
+  const W=760,H=1080,it=target(),p=acct(it),A="#1d2bd8",INK="#14110f",MUT="#5d5f6b";
   ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
   ctx.fillStyle=A;ctx.fillRect(0,0,W,150);
-  ctx.fillStyle="#fff";ctx.font="600 40px Spectral, Georgia, serif";ctx.fillText(it&&it.so?"Thanh toán hóa đơn số "+it.so:"Thanh toán hóa đơn",48,78);
+  ctx.fillStyle="#fff";ctx.font="600 40px Spectral, Georgia, serif";ctx.fillText(it&&it.list?"Thanh toán "+it.list.length+" hóa đơn":it&&it.so?"Thanh toán hóa đơn số "+it.so:"Thanh toán hóa đơn",48,78);
   ctx.font="500 22px Inter, sans-serif";ctx.fillStyle="rgba(255,255,255,.85)";ctx.fillText(p?bankName(p.bin)+(it&&it.kh?"  ·  Ký hiệu "+it.kh:""):"Chưa có số tài khoản",48,118);
   const Q=460,qx=(W-Q)/2,qy=190;
   if(p&&it){
@@ -514,15 +530,16 @@ function drawCard(){
   $("card").src=cv.toDataURL("image/png");
 }
 function msgText(){
-  const it=cur(),p=acct(it);if(!p||!it)return"";
+  const it=target(),p=acct(it);if(!p||!it)return"";
+  if(it.list)return `Kính gửi ${it.ten||"Quý khách"},\n\nThông tin thanh toán ${it.list.length} hóa đơn:\n${it.list.map(x=>"- Hóa đơn số "+(x.so||"…")+(x.kh?" ("+x.kh+")":"")+": "+(money(x.amt)||"…")+" đồng").join("\n")}\nTổng cộng: ${money(it.amt)} đồng\n\n- Ngân hàng: ${bankName(p.bin)}\n- Số tài khoản: ${p.acc}\n- Chủ tài khoản: ${p.name}\n- Nội dung chuyển khoản: ${infoOf(it)}\n\nQuý khách có thể quét mã QR đính kèm để chuyển khoản đúng tổng số tiền và nội dung.\nTrân trọng.`;
   return `Kính gửi ${it.ten||"Quý khách"},\n\nThông tin thanh toán hóa đơn số ${it.so||"…"}${it.kh?" (ký hiệu "+it.kh+")":""}:\n- Số tiền: ${money(it.amt)||"…"} đồng\n- Ngân hàng: ${bankName(p.bin)}\n- Số tài khoản: ${p.acc}\n- Chủ tài khoản: ${p.name}\n- Nội dung chuyển khoản: ${infoOf(it)}\n\nQuý khách có thể quét mã QR đính kèm để chuyển khoản đúng số tiền và nội dung.\nTrân trọng.`;
 }
-function renderOut(){drawCard();$("msg").value=msgText();renderChk()}
+function renderOut(){renderMerge();drawCard();$("msg").value=msgText();renderChk()}
 function renderAll(){renderList();renderEd();renderOut()}
 const note=t=>{$("actNote").textContent=t};
 $("btnCopyMsg").onclick=async()=>{try{await navigator.clipboard.writeText($("msg").value);note("Đã copy tin nhắn.")}catch(e){$("msg").select();note("Trình duyệt chặn copy — tin nhắn đã được bôi đen, hãy nhấn Ctrl+C.")}};
 $("btnCopyImg").onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({"image/png":new Promise(r=>cv.toBlob(r,"image/png"))})]);note("Đã copy ảnh QR — dán thẳng vào Zalo hoặc email.")}catch(e){note("Trình duyệt chặn copy ảnh — chuột phải (hoặc nhấn giữ) vào ảnh để lưu/copy.")}};
-$("btnDl").onclick=async()=>{const it=cur();const name="QR_HD_"+(it&&it.so?it.so:"thanh-toan")+(it&&it.mst?"_"+it.mst:"")+".png";
+$("btnDl").onclick=async()=>{const it=target();const name="QR_HD_"+(it&&it.so?it.so:"thanh-toan")+(it&&it.mst?"_"+it.mst:"")+".png";
   if(!dlNS){try{const b=await new Promise(r=>cv.toBlob(r,"image/png"));const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);note("Đã tải "+name+" (nếu không thấy, chuột phải vào ảnh → Lưu ảnh).")}catch(e){note("Chuột phải (hoặc nhấn giữ) vào ảnh, chọn Lưu ảnh.")}return}
   try{const b=await new Promise(r=>cv.toBlob(r,"image/png"));await dlNS.save({filename:name,data:b});note("Đã lưu "+name)}catch(e){note("Chưa lưu được — chuột phải (hoặc nhấn giữ) vào ảnh, chọn Lưu ảnh.")}};
 
