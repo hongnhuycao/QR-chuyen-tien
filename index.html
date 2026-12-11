@@ -38,7 +38,7 @@ header p{margin:8px 0 0;color:var(--mut);max-width:68ch}
 </style>
 <header class="band">
   <h1>3T-QR · QR chuyển tiền</h1>
-  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 14:10</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
+  <p><span class="small" style="display:block">Phiên bản 11/12/2026 · 14:15</span>Thả hóa đơn PDF, XML hoặc ảnh chụp. Trang đọc MST người mua, số hóa đơn và tổng tiền, rồi tạo mã VietQR có sẵn số tiền và nội dung chuyển khoản để gửi khách.</p>
 </header>
 
 <style>
@@ -286,7 +286,7 @@ async function aiRead(it){
       if(r.ten_nguoi_ban)it.chu=String(r.ten_nguoi_ban);
       if(Array.isArray(r.tai_khoan)){const a=r.tai_khoan.map(x=>({acc:String(x&&x.so_tai_khoan||"").replace(/\D/g,""),bin:bankFrom(x&&x.ngan_hang),chu:String(x&&x.chu_tai_khoan||it.chu||"")})).filter(x=>x.acc.length>=6);if(a.length)it.accs=a}
     }
-    applyAccs(it);check(it,"Claude đã đọc — chị soát lại các ô");
+    applyAccs(it);check(it,"Claude đã đọc — người dùng soát lại các ô");
   }catch(e){it.status=e&&e.code==="rate_limited"?"Claude đang bận, thử lại sau ít phút":"Chưa đọc được — nhập tay các ô còn thiếu";it.st="w"}
 }
 let tessP=null;
@@ -356,7 +356,7 @@ async function ocrRead(it){
       for(const k of ["amt","so","kh","mst","ten","chu"])if(!o[k]&&o2[k])o[k]=o2[k];
       o.accs=o.accs||[];for(const a of o2.accs||[]){const x=o.accs.find(y=>y.acc===a.acc);if(x){if(!x.bin)x.bin=a.bin;if(!x.chu)x.chu=a.chu;if(x.ocr!=="ok"&&a.ocr==="ok")x.ocr="ok"}else if(!o.accs.some(y=>y.acc.length===a.acc.length&&[...a.acc].filter((c,i)=>c!==y.acc[i]).length<=2))o.accs.push(a)}}
     for(const k in o)if(o[k]&&!it[k])it[k]=o[k];if(o.accs&&o.accs.length)it.accs=o.accs;applyAccs(it);
-    check(it,"Đã đọc từ ảnh — chị soát lại các ô");
+    check(it,"Đã đọc từ ảnh — người dùng soát lại các ô");
   }catch(e){it.status="Không đọc được ảnh — nhập tay các ô còn thiếu";it.st="w"}
 }
 const known=()=>LS.get("qrhd.known",[]);
@@ -385,7 +385,7 @@ async function handleFiles(files){
     }catch(e){it.status="Không mở được file — nhập tay";it.st="w"}
     /* tên file hóa đơn điện tử thường là KýHiệu_SốHĐ_MST, vd 1C26TBA_00000065_0107957458.pdf */
     const fm=f.name.toUpperCase().match(/(?:^|[^A-Z0-9])([12][CK]\d{2}[A-Z]{2,3})[_\- ]+0*(\d{1,8})(?=[_\-. ]|$)/);
-    if(fm){if(!it.kh)it.kh=fm[1];if(!it.so||(/^\d+$/.test(it.so)&&fm[2]!==it.so&&it.st==="w"))it.so=fm[2];it.info=null;check(it,it.st==="k"?it.status:"Đã đọc — số HĐ lấy theo tên file, chị soát lại")}
+    if(fm){if(!it.kh)it.kh=fm[1];if(!it.so||(/^\d+$/.test(it.so)&&fm[2]!==it.so&&it.st==="w"))it.so=fm[2];it.info=null;check(it,it.st==="k"?it.status:"Đã đọc — số HĐ lấy theo tên file, người dùng soát lại")}
     renderAll();
   }
 }
@@ -405,7 +405,7 @@ document.addEventListener("paste",e=>{const dt=e.clipboardData;if(!dt)return;con
   const fs=fromClip(dt).map((f,i)=>f.name&&f.name!=="image.png"?f:new File([f],"Ảnh dán "+(++uid)+".png",{type:f.type||"image/png"}));
   if(fs.length){handleFiles(fs);flash("Đã nhận ảnh — đang đọc…");return}
   const t=dt.getData("text/plain")||"";if(t.replace(/\s/g,"").length>40){handleText(t);flash("Đã nhận chữ đã dán");return}
-  flash("Chưa thấy ảnh trong bộ nhớ tạm — chị sao chép ảnh phiếu trước rồi dán lại")});
+  flash("Chưa thấy ảnh trong bộ nhớ tạm — hãy sao chép ảnh phiếu trước rồi dán lại")});
 const pb=$("pasteBox"),pbText=pb.innerHTML;
 function flash(t){pb.textContent=t;clearTimeout(flash.t);flash.t=setTimeout(()=>{pb.innerHTML=pbText},3500)}
 pb.addEventListener("click",e=>e.stopPropagation());
@@ -416,8 +416,8 @@ $("pasteBtn").onclick=async e=>{e.stopPropagation();
   try{const items=await navigator.clipboard.read();const fs=[];for(const ci of items){const ty=ci.types.find(t=>t.startsWith("image/"));if(ty){const b=await ci.getType(ty);fs.push(new File([b],"Ảnh dán "+(++uid)+"."+ty.split("/")[1],{type:ty}))}}
     if(fs.length){handleFiles(fs);flash("Đã nhận ảnh — đang đọc…");return}
     const t=await navigator.clipboard.readText().catch(()=>"");if(t&&t.replace(/\s/g,"").length>40){handleText(t);flash("Đã nhận chữ đã dán");return}
-    flash("Bộ nhớ tạm chưa có ảnh — chị sao chép ảnh phiếu trước");
-  }catch(err){pb.focus();flash("Trình duyệt không cho nút đọc bộ nhớ tạm — chị nhấn Ctrl+V, hoặc chuột phải vào ô này chọn Dán")}};
+    flash("Bộ nhớ tạm chưa có ảnh — hãy sao chép ảnh phiếu trước");
+  }catch(err){pb.focus();flash("Trình duyệt không cho nút đọc bộ nhớ tạm — hãy nhấn Ctrl+V, hoặc chuột phải vào ô này chọn Dán")}};
 
 /* ---------- profiles ---------- */
 $("pfBank").innerHTML=BANKS.map(b=>`<option value="${b[0]}">${esc(b[1])}</option>`).join("");
@@ -520,7 +520,7 @@ function msgText(){
 function renderOut(){drawCard();$("msg").value=msgText();renderChk()}
 function renderAll(){renderList();renderEd();renderOut()}
 const note=t=>{$("actNote").textContent=t};
-$("btnCopyMsg").onclick=async()=>{try{await navigator.clipboard.writeText($("msg").value);note("Đã copy tin nhắn.")}catch(e){$("msg").select();note("Trình duyệt chặn copy — tin nhắn đã được bôi đen, chị nhấn Ctrl+C.")}};
+$("btnCopyMsg").onclick=async()=>{try{await navigator.clipboard.writeText($("msg").value);note("Đã copy tin nhắn.")}catch(e){$("msg").select();note("Trình duyệt chặn copy — tin nhắn đã được bôi đen, hãy nhấn Ctrl+C.")}};
 $("btnCopyImg").onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({"image/png":new Promise(r=>cv.toBlob(r,"image/png"))})]);note("Đã copy ảnh QR — dán thẳng vào Zalo hoặc email.")}catch(e){note("Trình duyệt chặn copy ảnh — chuột phải (hoặc nhấn giữ) vào ảnh để lưu/copy.")}};
 $("btnDl").onclick=async()=>{const it=cur();const name="QR_HD_"+(it&&it.so?it.so:"thanh-toan")+(it&&it.mst?"_"+it.mst:"")+".png";
   if(!dlNS){try{const b=await new Promise(r=>cv.toBlob(r,"image/png"));const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);note("Đã tải "+name+" (nếu không thấy, chuột phải vào ảnh → Lưu ảnh).")}catch(e){note("Chuột phải (hoặc nhấn giữ) vào ảnh, chọn Lưu ảnh.")}return}
